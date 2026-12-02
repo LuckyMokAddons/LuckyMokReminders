@@ -486,14 +486,19 @@ local function HasAura(unit, spells)
 	return false
 end
 
-local function HasItem(items)
-	for _, itemID in ipairs(items) do
+-- None of the items is in the bags and the reagent to make one is
+local function ItemMissing(def)
+	if def.reagent and GetItemCount(def.reagent) == 0 then
+		return false
+	end
+
+	for _, itemID in ipairs(def.items) do
 		if GetItemCount(itemID) > 0 then
-			return true
+			return false
 		end
 	end
 
-	return false
+	return true
 end
 
 -- Only called while auras are not secret, a lookup on a secret aura would read as missing
@@ -577,7 +582,7 @@ function Private:Refresh()
 
 			active = missing > 0
 		else
-			object.loaded = settings.enabled and object.available and CheckLoad(settings.load) and (not object.def.pet or (petMissing and not mounted)) and not (object.def.items and HasItem(object.def.items)) or false
+			object.loaded = settings.enabled and object.available and CheckLoad(settings.load) and (not object.def.pet or (petMissing and not mounted)) and (not object.def.items or ItemMissing(object.def)) or false
 
 			if preview then
 				active = settings.enabled and object.available or false

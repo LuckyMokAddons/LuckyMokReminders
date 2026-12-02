@@ -95,8 +95,9 @@ Private.Reminders = {
 		spells = { 18789, 18790, 18791, 18792 },
 	},
 	-- Any healthstone in the bags counts, Improved Healthstone creates its own versions
+	-- Every rank costs a Soul Shard, the reminder waits for one
 	{
-		key = 'healthstone', class = 'WARLOCK', label = L["Healthstone"], icon = 6201,
+		key = 'healthstone', class = 'WARLOCK', label = L["Healthstone"], icon = 6201, reagent = 6265,
 		known = { 6201, 6202, 5699, 11729, 11730 },
 		items = { 5512, 19004, 19005, 5511, 19006, 19007, 5509, 19008, 19009, 5510, 19010, 19011, 9421, 19012, 19013 },
 	},
