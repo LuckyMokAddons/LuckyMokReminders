@@ -13,6 +13,7 @@ local CreateFrame = CreateFrame
 local GetBestMapForUnit = C_Map.GetBestMapForUnit
 local GetInventoryItemID = GetInventoryItemID
 local GetInventoryItemTexture = GetInventoryItemTexture
+local GetItemCount = C_Item.GetItemCount
 local GetItemInfoInstant = C_Item.GetItemInfoInstant
 local GetNumGroupMembers = GetNumGroupMembers
 local GetSpellName = C_Spell.GetSpellName
@@ -485,6 +486,16 @@ local function HasAura(unit, spells)
 	return false
 end
 
+local function HasItem(items)
+	for _, itemID in ipairs(items) do
+		if GetItemCount(itemID) > 0 then
+			return true
+		end
+	end
+
+	return false
+end
+
 -- Only called while auras are not secret, a lookup on a secret aura would read as missing
 local function CountMissing(def)
 	local inRaid = IsInRaid()
@@ -566,7 +577,7 @@ function Private:Refresh()
 
 			active = missing > 0
 		else
-			object.loaded = settings.enabled and object.available and CheckLoad(settings.load) and (not object.def.pet or (petMissing and not mounted)) or false
+			object.loaded = settings.enabled and object.available and CheckLoad(settings.load) and (not object.def.pet or (petMissing and not mounted)) and not (object.def.items and HasItem(object.def.items)) or false
 
 			if preview then
 				active = settings.enabled and object.available or false
@@ -793,7 +804,8 @@ events:SetScript('OnEvent', function(_, event, arg1)
 			if object.def.pet then
 				events:RegisterUnitEvent('UNIT_PET', 'player')
 				events:RegisterUnitEvent('UNIT_HEALTH', 'pet')
-				break
+			elseif object.def.items then
+				events:RegisterEvent('BAG_UPDATE_DELAYED')
 			end
 		end
 	else

@@ -23,6 +23,7 @@ L["Font Size"] = true
 L["Food"] = true
 L["Group"] = true
 L["Growth Direction"] = true
+L["Healthstone"] = true
 L["Hide in Combat"] = true
 L["Hide on Flight Paths"] = true
 L["Hide While Resting"] = true

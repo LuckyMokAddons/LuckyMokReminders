@@ -2,13 +2,14 @@ LuckyMokReminders is a fun project by Luckyone and Permok, made for our own use 
 
 # LuckyMokReminders
 
-Reminder icons for WoW: Forever that show when you are missing a class buff, buff food, a flask, a weapon enchant or your pet. Every icon can carry a text label, and the text is fully configurable.
+Reminder icons for WoW: Forever that show when you are missing a class buff, buff food, a flask, a weapon enchant, your pet or a healthstone. Every icon can carry a text label, and the text is fully configurable.
 
 ## Features
 
 - Class buffs your character can cast, only shown once you know the spell (any rank counts, group versions count too)
 - Buff food, flasks and temporary weapon enchants (stones, oils, poisons, shaman imbues) for main hand and off hand
 - Missing pet reminder for hunters and warlocks, a Demonic Sacrifice buff counts as having the pet and the Lone Wolf talent turns the hunter reminder off
+- Missing healthstone reminder for warlocks, any healthstone in your bags counts
 - Optional group count on group buffs: a second icon shows how many group members are missing your buff
 - Custom reminders: enter any spell IDs and get a reminder while none of them is on you
 - Reminders keep working in combat
@@ -29,7 +30,7 @@ Reminder icons for WoW: Forever that show when you are missing a class buff, buf
 | Paladin | Blessing, Aura, Righteous Fury (off by default) |
 | Priest | Power Word: Fortitude (group count), Divine Spirit (group count), Shadow Protection (off by default), Inner Fire |
 | Shaman | Shield (Lightning Shield or Water Shield) |
-| Warlock | Armor, Soul Link, Pet |
+| Warlock | Armor, Soul Link, Pet, Healthstone |
 | Warrior | Battle Shout (in combat by default) |
 | Everyone | Food, Flask, Main Hand and Off Hand weapon enchants |
 
