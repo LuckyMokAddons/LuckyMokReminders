@@ -105,6 +105,10 @@ function Private:InitializeDB()
 				settings.text = ''
 			end
 
+			if def.spells and type(settings.extra) ~= 'table' then
+				settings.extra = {}
+			end
+
 			if def.group and settings.group == nil then
 				settings.group = true
 			end

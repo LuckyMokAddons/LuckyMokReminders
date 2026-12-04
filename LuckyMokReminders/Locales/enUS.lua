@@ -3,6 +3,8 @@ local L = Private.L
 
 L["Above"] = true
 L["Add"] = true
+L["Also Counts"] = true
+L["Also Counts: spell IDs separated by commas that count as the buff too."] = true
 L["Always"] = true
 L["Armor"] = true
 L["Aspect"] = true

@@ -1,6 +1,7 @@
 local _, Private = ...
 local L = Private.L
 
+local concat = table.concat
 local floor = math.floor
 local gmatch = string.gmatch
 local ipairs = ipairs
@@ -166,6 +167,21 @@ local function RefreshWidgets()
 	end
 end
 
+-- Spell IDs from a comma separated list, unknown ones are reported and dropped
+local function ParseSpells(text)
+	local spells = {}
+	for token in gmatch(text, '%d+') do
+		local spellID = tonumber(token)
+		if #token <= 9 and DoesSpellExist(spellID) then
+			tinsert(spells, spellID)
+		else
+			Private:Print(L["Unknown spell ID:"] .. ' ' .. token)
+		end
+	end
+
+	return spells
+end
+
 local GrowthOptions = {
 	{ value = 'RIGHT', text = L["Right"] },
 	{ value = 'LEFT', text = L["Left"] },
@@ -292,21 +308,31 @@ local function CreateRow(parent, settings)
 
 	row.enable = CreateCheckbox(row, '', Get('enabled'), Set('enabled'))
 	row.enable:SetPoint('LEFT', icon, 'RIGHT', 4, 0)
-	row.enable.Text:SetWidth(185)
+	row.enable.Text:SetWidth(160)
 	row.enable.Text:SetWordWrap(false)
 	row.enable.Text:SetJustifyH('LEFT')
 
-	row.load = CreateDropdown(row, nil, Private.LoadOptions, 150, Get('load'), Set('load'))
-	row.load:SetPoint('LEFT', 250, 0)
+	row.load = CreateDropdown(row, nil, Private.LoadOptions, 140, Get('load'), Set('load'))
+	row.load:SetPoint('LEFT', 222, 0)
 
-	row.text = CreateEditBox(row, 110, Get('text'), Set('text'))
-	row.text:SetPoint('LEFT', 420, 0)
+	row.text = CreateEditBox(row, 80, Get('text'), Set('text'))
+	row.text:SetPoint('LEFT', 374, 0)
+
+	-- Aura reminders only, the box shows the stored list again once unknown IDs are dropped
+	row.extra = CreateEditBox(row, 70, function()
+		local extra = row.settings.extra
+		return extra and concat(extra, ', ') or ''
+	end, function(text)
+		Private:SetExtraSpells(row.object, ParseSpells(text))
+		row.extra:Refresh()
+	end)
+	row.extra:SetPoint('LEFT', 466, 0)
 
 	row.group = CreateCheckbox(row, L["Group"], Get('group'), Set('group'))
-	row.group:SetPoint('LEFT', 540, 0)
+	row.group:SetPoint('LEFT', 546, 0)
 
 	row.delete = CreateButton(row, L["Delete"], 70, function() Private:RemoveCustom(row.index) Private:RefreshReminderRows() end)
-	row.delete:SetPoint('LEFT', 540, 0)
+	row.delete:SetPoint('LEFT', 546, 0)
 
 	return row
 end
@@ -323,8 +349,13 @@ local function CreateRemindersPanel()
 	note:SetWidth(600)
 	note:SetJustifyH('LEFT')
 
+	local extraNote = CreateTitle(panel, L["Also Counts: spell IDs separated by commas that count as the buff too."], 'GameFontHighlightSmall')
+	extraNote:SetPoint('TOPLEFT', note, 'BOTTOMLEFT', 0, -2)
+	extraNote:SetWidth(600)
+	extraNote:SetJustifyH('LEFT')
+
 	local scroll = CreateFrame('ScrollFrame', nil, panel, 'ScrollFrameTemplate')
-	scroll:SetPoint('TOPLEFT', 8, -60)
+	scroll:SetPoint('TOPLEFT', extraNote, 'BOTTOMLEFT', -8, -12)
 	scroll:SetPoint('BOTTOMRIGHT', -30, 8)
 
 	local content = CreateFrame('Frame', nil, scroll)
@@ -333,8 +364,9 @@ local function CreateRemindersPanel()
 
 	local headers = {
 		{ L["Reminder"], 34 },
-		{ L["Load"], 254 },
-		{ L["Custom Text"], 424 },
+		{ L["Load"], 226 },
+		{ L["Custom Text"], 378 },
+		{ L["Also Counts"], 470 },
 	}
 
 	for _, header in ipairs(headers) do
@@ -354,16 +386,7 @@ local function CreateRemindersPanel()
 	input:SetPoint('TOPLEFT', customNote, 'BOTTOMLEFT', 6, -8)
 
 	local function AddCustom()
-		local spells = {}
-		for token in gmatch(input:GetText(), '%d+') do
-			local spellID = tonumber(token)
-			if #token <= 9 and DoesSpellExist(spellID) then
-				tinsert(spells, spellID)
-			else
-				Private:Print(L["Unknown spell ID:"] .. ' ' .. token)
-			end
-		end
-
+		local spells = ParseSpells(input:GetText())
 		if #spells > 0 then
 			input:SetText('')
 			input:ClearFocus()
@@ -408,6 +431,7 @@ local function CreateRemindersPanel()
 
 			row.settings = entry.settings
 			row.index = entry.index
+			row.object = entry.object
 
 			local label, texture
 			if entry.custom then
@@ -420,6 +444,7 @@ local function CreateRemindersPanel()
 
 			row.icon:SetTexture(texture)
 			row.enable.Text:SetText(label)
+			row.extra:SetShown(entry.object and entry.object.kind == 'aura' or false)
 			row.group:SetShown(entry.object and entry.object.def.group and true or false)
 			row.delete:SetShown(entry.custom and true or false)
 

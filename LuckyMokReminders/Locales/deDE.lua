@@ -4,6 +4,8 @@ local L = Private.L
 
 L["Above"] = "Oberhalb"
 L["Add"] = "Hinzufügen"
+L["Also Counts"] = "Zählt auch"
+L["Also Counts: spell IDs separated by commas that count as the buff too."] = "Zählt auch: Zauber-IDs durch Kommas getrennt, die ebenfalls als der Buff zählen."
 L["Always"] = "Immer"
 L["Armor"] = "Rüstung"
 L["Aspect"] = "Aspekt"

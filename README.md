@@ -15,6 +15,7 @@ Reminder icons for WoW: Forever that show when you are missing a class buff, buf
 - Reminders keep working in combat
 - Per reminder load condition: Always, In Group, In Dungeon or Raid, In Raid Instance or In Combat
 - Per reminder custom text
+- Per reminder extra spell IDs that count as the buff too, for example Camp Benefits (1229741) for Arcane Intellect
 - Movable icon row with six growth directions (left, right, up, down, centered horizontal, centered vertical), icon size and spacing
 - Text options: show or hide, position (below, above, left, right, center), font size, outline, width and color
 - Hide in combat, while resting or on flight paths, always hidden while dead

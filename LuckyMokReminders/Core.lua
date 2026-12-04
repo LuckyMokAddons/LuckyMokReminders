@@ -134,10 +134,17 @@ local function GetCellSize()
 	return max(size, db.textWidth), size + 2 + textHeight
 end
 
-local function SpellMap(spells)
+-- Data spells plus the extra spell IDs a reminder counts as well
+local function SpellMap(spells, extra)
 	local map = {}
 	for _, spellID in ipairs(spells) do
 		map[spellID] = true
+	end
+
+	if extra then
+		for _, spellID in ipairs(extra) do
+			map[spellID] = true
+		end
 	end
 
 	return map
@@ -173,7 +180,7 @@ local function UpdateCenter(object, stride)
 	else
 		if not object.stride then
 			center:AddAuraGroup(def.key, 'HELPFUL', {
-				candidateFilters = { includeSpellIDs = SpellMap(def.spells) },
+				candidateFilters = { includeSpellIDs = SpellMap(def.spells, object.settings.extra) },
 				initializeFrame = InitializeAuraFrame,
 				maxFrameCount = 1,
 			})
@@ -224,7 +231,7 @@ local function CreateObject(kind, def, settings)
 			container:AddItemEnchantment(ItemEnchantmentSlot[def.enchant], { initializeFrame = InitializeAuraFrame })
 		else
 			container:AddAuraGroup('reminder', 'HELPFUL', {
-				candidateFilters = { includeSpellIDs = SpellMap(def.spells) },
+				candidateFilters = { includeSpellIDs = SpellMap(def.spells, settings.extra) },
 				initializeFrame = InitializeAuraFrame,
 				maxFrameCount = 1,
 			})
@@ -502,7 +509,7 @@ local function ItemMissing(def)
 end
 
 -- Only called while auras are not secret, a lookup on a secret aura would read as missing
-local function CountMissing(def)
+local function CountMissing(def, extra)
 	local inRaid = IsInRaid()
 	local units = inRaid and raidUnits or partyUnits
 	local total = inRaid and GetNumGroupMembers() or (GetNumGroupMembers() - 1)
@@ -519,7 +526,7 @@ local function CountMissing(def)
 			if not issecretvalue(guid) and guid ~= playerGUID and not issecretvalue(unitClass) and (not manaOnly or Private.ManaClasses[unitClass]) then
 				-- Members on another map report no auras, skip them when both maps are known
 				local unitMap = GetBestMapForUnit(unit)
-				if not (unitMap and playerMap and unitMap ~= playerMap) and not HasAura(unit, def.spells) then
+				if not (unitMap and playerMap and unitMap ~= playerMap) and not HasAura(unit, def.spells) and not HasAura(unit, extra) then
 					missing = missing + 1
 				end
 			end
@@ -571,7 +578,7 @@ function Private:Refresh()
 				wantsGroup = true
 
 				if not restricted then
-					missing = CountMissing(object.def)
+					missing = CountMissing(object.def, settings.extra)
 				end
 			end
 
@@ -662,6 +669,15 @@ local function UpdatePet()
 	end
 end
 
+-- Swaps the spell list on the reminder container and its group on the shared center container
+local function SetFilters(object, filters)
+	object.container:SetAuraGroupCandidateFilters('reminder', filters)
+
+	if object.stride then
+		center:SetAuraGroupCandidateFilters(object.def.key, filters)
+	end
+end
+
 local function RebuildOrder()
 	wipe(objects)
 
@@ -698,12 +714,7 @@ function Private:SyncCustom()
 			object = CreateObject('aura', def, entry)
 			customObjects[i] = object
 		elseif object.def.spells ~= entry.spells then
-			local filters = { includeSpellIDs = SpellMap(entry.spells) }
-			object.container:SetAuraGroupCandidateFilters('reminder', filters)
-
-			if object.stride then
-				center:SetAuraGroupCandidateFilters(def.key, filters)
-			end
+			SetFilters(object, { includeSpellIDs = SpellMap(entry.spells) })
 		end
 
 		object.def = def
@@ -713,6 +724,13 @@ function Private:SyncCustom()
 
 	RebuildOrder()
 	Private:UpdateStyle()
+end
+
+-- The group counter shares the settings table and reads the list on its next count
+function Private:SetExtraSpells(object, spells)
+	object.settings.extra = spells
+	SetFilters(object, { includeSpellIDs = SpellMap(object.def.spells, spells) })
+	Private:Refresh()
 end
 
 function Private:AddCustom(spells)
