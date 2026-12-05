@@ -37,6 +37,7 @@ L["In Raid Instance"] = true
 L["Left"] = true
 L["Load"] = true
 L["Lock"] = true
+L["Magic"] = true
 L["Main Hand"] = true
 L["None"] = true
 L["Off Hand"] = true

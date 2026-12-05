@@ -38,6 +38,11 @@ Private.Reminders = {
 		key = 'mageArmor', class = 'MAGE', label = L["Armor"], icon = 7302,
 		spells = { 168, 7300, 7301, 7302, 7320, 10219, 10220, 6117, 22782, 22783 },
 	},
+	-- Dampen Magic and Amplify Magic replace each other on a unit
+	{
+		key = 'dampenAmplify', class = 'MAGE', label = L["Magic"], icon = 604, group = 'ALL', groupDisabled = true,
+		spells = { 604, 8450, 8451, 10173, 10174, 1008, 8455, 10169, 10170 },
+	},
 
 	-- Paladin
 	{

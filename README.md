@@ -27,7 +27,7 @@ Reminder icons for WoW: Forever that show when you are missing a class buff, buf
 | --- | --- |
 | Druid | Mark of the Wild (group count), Thorns |
 | Hunter | Aspect, Trueshot Aura, Pet |
-| Mage | Arcane Intellect (group count), Armor |
+| Mage | Arcane Intellect (group count), Armor, Magic (Dampen Magic or Amplify Magic, group count off by default) |
 | Paladin | Blessing, Aura, Righteous Fury (off by default) |
 | Priest | Power Word: Fortitude (group count), Divine Spirit (group count), Shadow Protection (off by default), Inner Fire |
 | Shaman | Shield (Lightning Shield or Water Shield) |

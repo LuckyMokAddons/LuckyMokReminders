@@ -110,7 +110,7 @@ function Private:InitializeDB()
 			end
 
 			if def.group and settings.group == nil then
-				settings.group = true
+				settings.group = not def.groupDisabled
 			end
 		end
 	end
