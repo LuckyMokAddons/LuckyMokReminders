@@ -6,6 +6,7 @@
 ## AllowLoadGameType: camelot
 ## ExcludeLoadGameType: standard, classic
 
+## OptionalDeps: ElvUI
 ## SavedVariables: LuckyMokRemindersDB
 
 ## Title: |cff4beb2cLuckyMokReminders|r

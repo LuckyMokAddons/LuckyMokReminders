@@ -9,6 +9,7 @@ local strlower = string.lower
 local strtrim = strtrim
 local tinsert = table.insert
 local tonumber = tonumber
+local unpack = unpack
 
 local CreateFrame = CreateFrame
 local CreateMinimalSliderFormatter = CreateMinimalSliderFormatter
@@ -26,6 +27,9 @@ local INVSLOT_OFFHAND = INVSLOT_OFFHAND
 
 local widgets = {}
 
+-- ElvUI's Skins module while it skins the Settings panel, set in CreateOptions
+local S
+
 local function CreateTitle(parent, text, template)
 	local title = parent:CreateFontString(nil, 'ARTWORK', template or 'GameFontNormal')
 	title:SetText(text)
@@ -39,6 +43,11 @@ local function CreateCheckbox(parent, label, get, set)
 	check.Text:SetText(label)
 	check:SetScript('OnClick', function(self) set(self:GetChecked()) end)
 	check.Refresh = function(self) self:SetChecked(get()) end
+
+	if S then
+		S:HandleCheckBox(check)
+	end
+
 	tinsert(widgets, check)
 	return check
 end
@@ -60,6 +69,13 @@ local function CreateSlider(parent, label, minValue, maxValue, step, get, set)
 		end
 	end, frame)
 
+	-- ElvUI insets the bar for the 40 high Settings slider, keep its 14 pixel bar on this 24 high one
+	if S then
+		S:HandleStepSlider(slider)
+		slider.Slider.backdrop:SetPoint('TOPLEFT', 10, -5)
+		slider.Slider.backdrop:SetPoint('BOTTOMRIGHT', -10, 5)
+	end
+
 	local formatters = { [MinimalSliderWithSteppersMixin.Label.Right] = CreateMinimalSliderFormatter(MinimalSliderWithSteppersMixin.Label.Right) }
 	frame.Refresh = function() slider:Init(get(), minValue, maxValue, (maxValue - minValue) / step, formatters) end
 	tinsert(widgets, frame)
@@ -79,6 +95,10 @@ local function CreateDropdown(parent, label, options, width, get, set)
 		dropdown:SetPoint('TOPLEFT', title, 'BOTTOMLEFT', 0, -4)
 	else
 		dropdown:SetPoint('LEFT')
+	end
+
+	if S then
+		S:HandleDropDownBox(dropdown, width)
 	end
 
 	local function IsSelected(value) return get() == value end
@@ -110,6 +130,11 @@ local function CreateEditBox(parent, width, get, set)
 	box:SetScript('OnEscapePressed', function(self) self:SetText(get()) self:ClearFocus() end)
 	box:HookScript('OnEditFocusLost', Commit)
 	box.Refresh = function(self) self:SetText(get()) end
+
+	if S then
+		S:HandleEditBox(box)
+	end
+
 	tinsert(widgets, box)
 	return box
 end
@@ -158,6 +183,11 @@ local function CreateButton(parent, text, width, onClick)
 	button:SetSize(width, 22)
 	button:SetText(text)
 	button:SetScript('OnClick', onClick)
+
+	if S then
+		S:HandleButton(button)
+	end
+
 	return button
 end
 
@@ -385,6 +415,11 @@ local function CreateRemindersPanel()
 	input:SetAutoFocus(false)
 	input:SetPoint('TOPLEFT', customNote, 'BOTTOMLEFT', 6, -8)
 
+	if S then
+		S:HandleTrimScrollBar(scroll.ScrollBar)
+		S:HandleEditBox(input)
+	end
+
 	local function AddCustom()
 		local spells = ParseSpells(input:GetText())
 		if #spells > 0 then
@@ -475,6 +510,11 @@ local function CreateRemindersPanel()
 end
 
 function Private:CreateOptions()
+	-- Follows ElvUI's Settings panel skin, ElvUI is initialized by now (OptionalDeps)
+	local E = ElvUI and unpack(ElvUI)
+	local blizzard = E and E.private.skins.blizzard
+	S = blizzard and blizzard.enable and blizzard.blizzardOptions and E:GetModule('Skins') or nil
+
 	local category = Settings.RegisterCanvasLayoutCategory(CreateGeneralPanel(), 'LuckyMokReminders')
 	Settings.RegisterCanvasLayoutSubcategory(category, CreateRemindersPanel(), L["Reminders"])
 	Settings.RegisterAddOnCategory(category)
