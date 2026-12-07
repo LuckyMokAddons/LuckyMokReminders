@@ -7,7 +7,7 @@ Reminder icons for WoW: Forever that show when you are missing a class buff, buf
 ## Features
 
 - Class buffs your character can cast, only shown once you know the spell (any rank counts, group versions count too)
-- Buff food, flasks and temporary weapon enchants (stones, oils, poisons, shaman imbues) for main hand and off hand
+- Buff food, flasks and temporary weapon enchants (stones, oils, poisons, shaman imbues) for main hand and off hand, rogues only get them while a poison is in their bags and shamans once they know an imbue
 - Missing pet reminder for hunters and warlocks, a Demonic Sacrifice buff counts as having the pet and the Lone Wolf talent turns the hunter reminder off
 - Missing healthstone reminder for warlocks, any healthstone in your bags counts and the reminder only shows while you have a Soul Shard
 - Optional group count on group buffs: a second icon shows how many group members are missing your buff

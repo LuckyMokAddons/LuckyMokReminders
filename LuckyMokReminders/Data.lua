@@ -1,6 +1,18 @@
 local _, Private = ...
 local L = Private.L
 
+-- Every rogue poison by rank, Instant, Deadly, Crippling, Mind-numbing, Wound and the rune poisons (Forever 1.60.1 DB2)
+local poisons = {
+	6947, 6949, 6950, 8926, 8927, 8928, 2892, 2893, 8984, 8985, 20844, 3775, 3776,
+	5237, 6951, 9186, 10918, 10920, 10921, 10922, 217345, 217346, 217347, 226374, 234444,
+}
+
+-- Every shaman weapon imbue by rank, Rockbiter, Flametongue, Frostbrand and Windfury (Forever 1.60.1 DB2)
+local imbues = {
+	8017, 8018, 8019, 10399, 16314, 16315, 16316, 8024, 8027, 8030, 16339, 16341, 16342,
+	8033, 8038, 10456, 16355, 16356, 8232, 8235, 10486, 16362,
+}
+
 -- Forever has one spell ID per rank: lists carry every rank plus the group version (Forever 1.60.1 DB2)
 -- Name and icon are spell IDs for label and icon, group counts members missing it (ALL or MANA classes)
 Private.Reminders = {
@@ -102,7 +114,7 @@ Private.Reminders = {
 	-- Any healthstone in the bags counts, Improved Healthstone creates its own versions
 	-- Every rank costs a Soul Shard, the reminder waits for one
 	{
-		key = 'healthstone', class = 'WARLOCK', label = L["Healthstone"], icon = 6201, reagent = 6265,
+		key = 'healthstone', class = 'WARLOCK', label = L["Healthstone"], icon = 6201, reagents = { 6265 },
 		known = { 6201, 6202, 5699, 11729, 11730 },
 		items = { 5512, 19004, 19005, 5511, 19006, 19007, 5509, 19008, 19009, 5510, 19010, 19011, 9421, 19012, 19013 },
 	},
@@ -127,13 +139,14 @@ Private.Reminders = {
 		key = 'flask', label = L["Flask"], icon = 17626, load = 'RAID',
 		spells = { 17626, 17627, 17628, 17629, 1293740, 1293741, 1293742, 1293743 },
 	},
+	-- Rogue weapon reminders wait for a poison in the bags, shaman ones for a known imbue
 	{
 		key = 'mainHand', label = L["Main Hand"], enchant = 'MainHand', load = 'RAID',
-		classLoad = { ROGUE = 'ALWAYS', SHAMAN = 'ALWAYS' }, classDisabled = { HUNTER = true },
+		classLoad = { ROGUE = 'ALWAYS', SHAMAN = 'ALWAYS' }, classDisabled = { HUNTER = true }, classReagents = { ROGUE = poisons }, classKnown = { SHAMAN = imbues },
 	},
 	{
 		key = 'offHand', label = L["Off Hand"], enchant = 'OffHand', load = 'RAID',
-		classLoad = { ROGUE = 'ALWAYS', SHAMAN = 'ALWAYS' }, classDisabled = { HUNTER = true },
+		classLoad = { ROGUE = 'ALWAYS', SHAMAN = 'ALWAYS' }, classDisabled = { HUNTER = true }, classReagents = { ROGUE = poisons }, classKnown = { SHAMAN = imbues },
 	},
 }
 

@@ -493,19 +493,15 @@ local function HasAura(unit, spells)
 	return false
 end
 
--- None of the items is in the bags and the reagent to make one is
-local function ItemMissing(def)
-	if def.reagent and GetItemCount(def.reagent) == 0 then
-		return false
-	end
-
-	for _, itemID in ipairs(def.items) do
+-- Reagents hold a reminder back until one is in the bags, items hide it while one is
+local function HasItem(items)
+	for _, itemID in ipairs(items) do
 		if GetItemCount(itemID) > 0 then
-			return false
+			return true
 		end
 	end
 
-	return true
+	return false
 end
 
 -- Only called while auras are not secret, a lookup on a secret aura would read as missing
@@ -589,7 +585,7 @@ function Private:Refresh()
 
 			active = missing > 0
 		else
-			object.loaded = settings.enabled and object.available and CheckLoad(settings.load) and (not object.def.pet or (petMissing and not mounted)) and (not object.def.items or ItemMissing(object.def)) or false
+			object.loaded = settings.enabled and object.available and CheckLoad(settings.load) and (not object.def.pet or (petMissing and not mounted)) and (not object.reagents or HasItem(object.reagents)) and (not object.def.items or not HasItem(object.def.items)) or false
 
 			if preview then
 				active = settings.enabled and object.available or false
@@ -650,7 +646,7 @@ end
 local function UpdateEquipment()
 	for _, object in ipairs(baseObjects) do
 		if object.kind == 'enchant' then
-			object.available = HasWeapon(EnchantSlots[object.def.enchant])
+			object.available = HasWeapon(EnchantSlots[object.def.enchant]) and (not object.known or IsKnown(object.known))
 			UpdateIcon(object)
 		end
 	end
@@ -752,6 +748,8 @@ local function BuildObjects()
 			local settings = reminders[def.key]
 			local object = CreateObject((def.enchant and 'enchant') or (def.spells and 'aura') or 'plain', def, settings)
 			object.available = not def.class and not def.enchant
+			object.reagents = def.reagents or (def.classReagents and def.classReagents[class])
+			object.known = def.classKnown and def.classKnown[class]
 			tinsert(baseObjects, object)
 
 			if def.group then
@@ -779,6 +777,7 @@ events:SetScript('OnEvent', function(_, event, arg1)
 		Private:Refresh()
 	elseif event == 'SPELLS_CHANGED' then
 		UpdateKnown()
+		UpdateEquipment()
 		Private:ScheduleRefresh()
 	elseif event == 'PLAYER_EQUIPMENT_CHANGED' then
 		UpdateEquipment()
@@ -827,7 +826,7 @@ events:SetScript('OnEvent', function(_, event, arg1)
 			if object.def.pet then
 				events:RegisterUnitEvent('UNIT_PET', 'player')
 				events:RegisterUnitEvent('UNIT_HEALTH', 'pet')
-			elseif object.def.items then
+			elseif object.reagents or object.def.items then
 				events:RegisterEvent('BAG_UPDATE_DELAYED')
 			end
 		end
