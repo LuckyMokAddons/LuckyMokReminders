@@ -33,7 +33,7 @@ Reminder icons for WoW: Forever that show when you are missing a class buff, buf
 | Shaman | Shield (Lightning Shield or Water Shield) |
 | Warlock | Armor, Soul Link, Pet, Healthstone |
 | Warrior | Battle Shout (in combat by default) |
-| Everyone | Food, Flask, Main Hand and Off Hand weapon enchants |
+| Everyone | Food, Flask, Main Hand and Off Hand weapon enchants, Magical Awareness (while an Elemental Attractor is in your bags) |
 
 Spell IDs come from the Forever game data, including every rank and the Forever only spells and foods.
 

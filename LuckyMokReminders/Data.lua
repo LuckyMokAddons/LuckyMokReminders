@@ -148,6 +148,11 @@ Private.Reminders = {
 		key = 'offHand', label = L["Off Hand"], enchant = 'OffHand', load = 'RAID',
 		classLoad = { ROGUE = 'ALWAYS', SHAMAN = 'ALWAYS' }, classDisabled = { HUNTER = true }, classReagents = { ROGUE = poisons }, classKnown = { SHAMAN = imbues },
 	},
+	-- The Elemental Attractor casts the buff and is not used up, the reminder waits for one in the bags
+	{
+		key = 'magicalAwareness', name = 1297774, icon = 1297774, reagents = { 281371 },
+		spells = { 1297774 },
+	},
 }
 
 Private.ManaClasses = {
