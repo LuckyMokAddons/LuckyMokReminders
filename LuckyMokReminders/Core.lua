@@ -16,8 +16,10 @@ local GetInventoryItemTexture = GetInventoryItemTexture
 local GetItemCount = C_Item.GetItemCount
 local GetItemInfoInstant = C_Item.GetItemInfoInstant
 local GetNumGroupMembers = GetNumGroupMembers
+local GetNumTrackingTypes = C_Minimap.GetNumTrackingTypes
 local GetSpellName = C_Spell.GetSpellName
 local GetSpellTexture = C_Spell.GetSpellTexture
+local GetTrackingInfo = C_Minimap.GetTrackingInfo
 local GetUnitAuraBySpellID = C_UnitAuras.GetUnitAuraBySpellID
 local InCombatLockdown = InCombatLockdown
 local IsInGroup = IsInGroup
@@ -70,8 +72,9 @@ Private.BaseObjects = baseObjects
 local partyUnits, raidUnits = {}, {}
 for i = 1, 4 do partyUnits[i] = 'party' .. i end
 for i = 1, 40 do raidUnits[i] = 'raid' .. i end
+local trackable = {}
 
-local inCombat, instanceType, playerGUID, petMissing = false, 'none', nil, false
+local inCombat, instanceType, playerGUID, petMissing, trackingActive = false, 'none', nil, false, false
 local layoutDirty, refreshPending, watchingGroup = true, false, false
 
 local holder = CreateFrame('Frame', 'LuckyMokRemindersAnchor', UIParent)
@@ -585,7 +588,7 @@ function Private:Refresh()
 
 			active = missing > 0
 		else
-			object.loaded = settings.enabled and object.available and CheckLoad(settings.load) and (not object.def.pet or (petMissing and not mounted)) and (not object.reagents or HasItem(object.reagents)) and (not object.def.items or not HasItem(object.def.items)) or false
+			object.loaded = settings.enabled and object.available and CheckLoad(settings.load) and (not object.def.pet or (petMissing and not mounted)) and (not object.reagents or HasItem(object.reagents)) and (not object.def.items or not HasItem(object.def.items)) and (not object.def.tracking or not trackingActive) or false
 
 			if preview then
 				active = settings.enabled and object.available or false
@@ -662,6 +665,39 @@ local function UpdatePet()
 	if petMissing ~= missing then
 		petMissing = missing
 		Private:ScheduleRefresh()
+	end
+end
+
+-- Any active tracking spell is the player's choice and hides every tracking reminder
+-- Townsfolk and quest filters are not spells and never count
+local function UpdateTracking()
+	wipe(trackable)
+	trackingActive = false
+
+	for index = 1, GetNumTrackingTypes() do
+		local info = GetTrackingInfo(index)
+		if info and info.type == 'spell' then
+			if info.active then
+				trackingActive = true
+			end
+
+			if info.spellID then
+				trackable[info.spellID] = true
+			end
+		end
+	end
+
+	for _, object in ipairs(baseObjects) do
+		local tracking = object.def.tracking
+		if tracking then
+			object.available = false
+
+			for _, spellID in ipairs(tracking) do
+				if trackable[spellID] then
+					object.available = true
+				end
+			end
+		end
 	end
 end
 
@@ -778,6 +814,10 @@ events:SetScript('OnEvent', function(_, event, arg1)
 	elseif event == 'SPELLS_CHANGED' then
 		UpdateKnown()
 		UpdateEquipment()
+		UpdateTracking()
+		Private:ScheduleRefresh()
+	elseif event == 'MINIMAP_UPDATE_TRACKING' then
+		UpdateTracking()
 		Private:ScheduleRefresh()
 	elseif event == 'PLAYER_EQUIPMENT_CHANGED' then
 		UpdateEquipment()
@@ -785,6 +825,7 @@ events:SetScript('OnEvent', function(_, event, arg1)
 	elseif event == 'PLAYER_ENTERING_WORLD' or event == 'ZONE_CHANGED_NEW_AREA' then
 		UpdateZone()
 		UpdatePet()
+		UpdateTracking()
 		Private:ScheduleRefresh()
 	elseif event == 'PLAYER_CONTROL_LOST' or event == 'PLAYER_CONTROL_GAINED' then
 		-- Taxi state can lag behind the control event
@@ -801,6 +842,7 @@ events:SetScript('OnEvent', function(_, event, arg1)
 		UpdateEquipment()
 		UpdateZone()
 		UpdatePet()
+		UpdateTracking()
 
 		Private:UpdatePosition()
 		Private:SyncCustom()
@@ -819,6 +861,7 @@ events:SetScript('OnEvent', function(_, event, arg1)
 		events:RegisterEvent('PLAYER_CONTROL_GAINED')
 		events:RegisterEvent('SPELLS_CHANGED')
 		events:RegisterEvent('PLAYER_EQUIPMENT_CHANGED')
+		events:RegisterEvent('MINIMAP_UPDATE_TRACKING')
 		events:RegisterEvent('ADDON_RESTRICTION_STATE_CHANGED')
 		events:RegisterEvent('PLAYER_MOUNT_DISPLAY_CHANGED')
 

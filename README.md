@@ -10,6 +10,7 @@ Reminder icons for WoW: Forever that show when you are missing a class buff, buf
 - Buff food, flasks and temporary weapon enchants (stones, oils, poisons, shaman imbues) for main hand and off hand, rogues only get them while a poison is in their bags and shamans once they know an imbue
 - Missing pet reminder for hunters and warlocks, a Demonic Sacrifice buff counts as having the pet and the Lone Wolf talent turns the hunter reminder off
 - Missing healthstone reminder for warlocks, any healthstone in your bags counts and the reminder only shows while you have a Soul Shard
+- Find Herbs and Find Minerals reminders once you know the spell, hidden while any tracking spell is active (Track Humanoids, Sense Undead and the like count too)
 - Optional group count on group buffs: a second icon shows how many group members are missing your buff
 - Custom reminders: enter any spell IDs and get a reminder while none of them is on you
 - Reminders keep working in combat
@@ -33,7 +34,7 @@ Reminder icons for WoW: Forever that show when you are missing a class buff, buf
 | Shaman | Shield (Lightning Shield or Water Shield) |
 | Warlock | Armor, Soul Link, Pet, Healthstone |
 | Warrior | Battle Shout (in combat by default) |
-| Everyone | Food, Flask, Main Hand and Off Hand weapon enchants, Magical Awareness (while an Elemental Attractor is in your bags) |
+| Everyone | Food, Flask, Main Hand and Off Hand weapon enchants, Magical Awareness (while an Elemental Attractor is in your bags), Find Herbs, Find Minerals |
 
 Spell IDs come from the Forever game data, including every rank and the Forever only spells and foods.
 

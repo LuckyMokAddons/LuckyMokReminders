@@ -153,6 +153,17 @@ Private.Reminders = {
 		key = 'magicalAwareness', name = 1297774, icon = 1297774, reagents = { 281371 },
 		spells = { 1297774 },
 	},
+
+	-- Gathering tracking shows once the spell is in the minimap tracking list (Forever 1.60.1 DB2)
+	-- One tracking spell is active at a time, any active one (Track Humanoids, Sense Undead) hides these
+	{
+		key = 'findHerbs', name = 2383, icon = 2383,
+		tracking = { 2383, 8387 },
+	},
+	{
+		key = 'findMinerals', name = 2580, icon = 2580,
+		tracking = { 2580, 8388 },
+	},
 }
 
 Private.ManaClasses = {
