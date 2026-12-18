@@ -1,8 +1,10 @@
 local _, Private = ...
 local L = Private.L
 
+local concat = table.concat
 local ipairs = ipairs
 local max = math.max
+local next = next
 local strmatch = string.match
 local tinsert = table.insert
 local tremove = table.remove
@@ -11,6 +13,8 @@ local wipe = table.wipe
 local C_Timer_After = C_Timer.After
 local CreateFrame = CreateFrame
 local GetBestMapForUnit = C_Map.GetBestMapForUnit
+local GetContainerItemID = C_Container.GetContainerItemID
+local GetContainerNumSlots = C_Container.GetContainerNumSlots
 local GetInventoryItemID = GetInventoryItemID
 local GetInventoryItemTexture = GetInventoryItemTexture
 local GetItemCount = C_Item.GetItemCount
@@ -19,6 +23,7 @@ local GetNumGroupMembers = GetNumGroupMembers
 local GetNumTrackingTypes = C_Minimap.GetNumTrackingTypes
 local GetSpellName = C_Spell.GetSpellName
 local GetSpellTexture = C_Spell.GetSpellTexture
+local GetTemporaryEnchantmentInfo = C_PaperDollInfo.GetTemporaryEnchantmentInfo
 local GetTrackingInfo = C_Minimap.GetTrackingInfo
 local GetUnitAuraBySpellID = C_UnitAuras.GetUnitAuraBySpellID
 local InCombatLockdown = InCombatLockdown
@@ -42,6 +47,7 @@ local GameFontNormal = GameFontNormal
 local UIParent = UIParent
 local INVSLOT_MAINHAND = INVSLOT_MAINHAND
 local INVSLOT_OFFHAND = INVSLOT_OFFHAND
+local NUM_BAG_SLOTS = NUM_BAG_SLOTS
 local FlowLayoutAxis = AnchorUtil.FlowLayoutAxis
 local ItemEnchantmentSlot = AuraContainerItemEnchantmentSlot
 local ItemClassWeapon = Enum.ItemClass.Weapon
@@ -73,9 +79,11 @@ local partyUnits, raidUnits = {}, {}
 for i = 1, 4 do partyUnits[i] = 'party' .. i end
 for i = 1, 40 do raidUnits[i] = 'raid' .. i end
 local trackable = {}
+local castMap = {}
 
 local inCombat, instanceType, playerGUID, petMissing, trackingActive = false, 'none', nil, false, false
 local layoutDirty, refreshPending, watchingGroup = true, false, false
+local clickPending, watchingClicks = false, false
 
 local holder = CreateFrame('Frame', 'LuckyMokRemindersAnchor', UIParent)
 holder:SetFrameStrata('MEDIUM')
@@ -137,11 +145,11 @@ local function GetCellSize()
 	return max(size, db.textWidth), size + 2 + textHeight
 end
 
--- Data spells plus the extra spell IDs a reminder counts as well
-local function SpellMap(spells, extra)
+-- Lookup set of data spell or item IDs plus the extra spell IDs a reminder counts as well
+local function IDMap(ids, extra)
 	local map = {}
-	for _, spellID in ipairs(spells) do
-		map[spellID] = true
+	for _, id in ipairs(ids) do
+		map[id] = true
 	end
 
 	if extra then
@@ -183,7 +191,7 @@ local function UpdateCenter(object, stride)
 	else
 		if not object.stride then
 			center:AddAuraGroup(def.key, 'HELPFUL', {
-				candidateFilters = { includeSpellIDs = SpellMap(def.spells, object.settings.extra) },
+				candidateFilters = { includeSpellIDs = IDMap(def.spells, object.settings.extra) },
 				initializeFrame = InitializeAuraFrame,
 				maxFrameCount = 1,
 			})
@@ -234,7 +242,7 @@ local function CreateObject(kind, def, settings)
 			container:AddItemEnchantment(ItemEnchantmentSlot[def.enchant], { initializeFrame = InitializeAuraFrame })
 		else
 			container:AddAuraGroup('reminder', 'HELPFUL', {
-				candidateFilters = { includeSpellIDs = SpellMap(def.spells, settings.extra) },
+				candidateFilters = { includeSpellIDs = IDMap(def.spells, settings.extra) },
 				initializeFrame = InitializeAuraFrame,
 				maxFrameCount = 1,
 			})
@@ -535,6 +543,182 @@ local function CountMissing(def, extra)
 	return missing
 end
 
+-- Click buttons follow their icon, InsecureActionButtonTemplate is not protected and only acts out of combat
+local clickEvents = CreateFrame('Frame')
+
+local function FindInBags(items)
+	for bag = 0, NUM_BAG_SLOTS do
+		for slot = 1, GetContainerNumSlots(bag) do
+			local itemID = GetContainerItemID(bag, slot)
+			if itemID and items[itemID] then
+				return itemID
+			end
+		end
+	end
+end
+
+-- Rogues reuse the poison family last seen on the weapon, highest rank first, the rest take bag order
+local function GetItem(object)
+	local family = Private.PoisonEnchants[object.settings.lastEnchant]
+	if family then
+		for _, itemID in ipairs(family) do
+			if GetItemCount(itemID) > 0 then
+				return itemID
+			end
+		end
+	end
+
+	return FindInBags(object.items)
+end
+
+-- The last cast candidate while known, else the first known one, by name so the highest rank casts
+local function GetSpell(object, candidates)
+	local last, first = object.settings.lastCast
+	for _, spellID in ipairs(candidates) do
+		if IsSpellKnown(spellID) then
+			if spellID == last then
+				return GetSpellName(spellID)
+			end
+
+			first = first or spellID
+		end
+	end
+
+	return first and GetSpellName(first)
+end
+
+-- Action type and value for a click, nil while nothing can be cast or used
+local function GetAction(object)
+	local def = object.def
+
+	if def.macro then
+		local lines = {}
+		for _, spellID in ipairs(def.macro) do
+			if IsSpellKnown(spellID) then
+				tinsert(lines, '/cast ' .. GetSpellName(spellID))
+			end
+		end
+
+		return 'macro', concat(lines, '\n')
+	end
+
+	if def.tracking then
+		for _, spellID in ipairs(def.tracking) do
+			if trackable[spellID] then
+				return 'spell', GetSpellName(spellID)
+			end
+		end
+
+		return
+	end
+
+	if object.items then
+		local itemID = GetItem(object)
+		if not itemID then return end
+
+		-- A poison waits for a target, the weapon slot gives it one
+		if def.enchant then
+			return 'macro', '/use item:' .. itemID .. '\n/use ' .. EnchantSlots[def.enchant]
+		end
+
+		return 'item', 'item:' .. itemID
+	end
+
+	local candidates = def.cast or object.known or def.known or def.spells
+	local name = candidates and GetSpell(object, candidates)
+	if name then
+		return 'spell', name
+	end
+end
+
+-- A present aura or enchant closes the slot, a poison seen on the weapon is kept for the next click
+local function IsMissing(object)
+	if object.kind == 'enchant' then
+		local info = GetTemporaryEnchantmentInfo(EnchantSlots[object.def.enchant])
+		if info and Private.PoisonEnchants[info.enchantID] then
+			object.settings.lastEnchant = info.enchantID
+		end
+
+		return not info
+	elseif object.kind == 'aura' then
+		local extra = object.settings.extra
+		return not HasAura('player', object.def.spells) and not (extra and HasAura('player', extra))
+	end
+
+	return true
+end
+
+local function SetClickWatch(watch)
+	if watchingClicks == watch then return end
+	watchingClicks = watch
+
+	if watch then
+		clickEvents:RegisterUnitEvent('UNIT_AURA', 'player')
+		clickEvents:RegisterUnitEvent('UNIT_SPELLCAST_SUCCEEDED', 'player')
+		clickEvents:RegisterEvent('WEAPON_ENCHANT_CHANGED')
+		clickEvents:RegisterEvent('BAG_UPDATE_DELAYED')
+	else
+		clickEvents:UnregisterAllEvents()
+	end
+end
+
+-- Auras are only readable out of combat, in combat the buttons hide so they never catch the mouse
+local function UpdateClicks()
+	clickPending = false
+
+	local enabled = not inCombat and not Private.unlocked and holder:IsShown() and not ShouldAurasBeSecret()
+	local watch = false
+
+	for _, object in ipairs(objects) do
+		local actionType, value
+
+		if object.settings.click and object.kind ~= 'group' then
+			watch = true
+
+			if enabled and object.active and IsMissing(object) then
+				actionType, value = GetAction(object)
+			end
+		end
+
+		local button = object.button
+		if actionType then
+			if not button then
+				button = CreateFrame('Button', nil, object.content, 'InsecureActionButtonTemplate, DisableUntrustedLayoutScriptsTemplate')
+				button:SetAllPoints()
+				button:RegisterForClicks('LeftButtonUp')
+				button:SetAttribute('useOnKeyDown', false)
+				button:SetAttribute('unit', 'player')
+				object.button = button
+			end
+
+			button:SetAttribute('type', actionType)
+			button:SetAttribute(actionType == 'macro' and 'macrotext' or actionType, value)
+			button:Show()
+		elseif button then
+			button:Hide()
+		end
+	end
+
+	SetClickWatch(watch)
+end
+
+clickEvents:SetScript('OnEvent', function(_, event, _, _, spellID)
+	if event == 'UNIT_SPELLCAST_SUCCEEDED' then
+		local mapped = not issecretvalue(spellID) and castMap[spellID]
+		if not mapped then return end
+
+		for object in next, mapped do
+			object.settings.lastCast = spellID
+		end
+	end
+
+	-- Next frame, so a button over a slot its aura just closed is gone before a second click
+	if not inCombat and not clickPending then
+		clickPending = true
+		C_Timer_After(0, UpdateClicks)
+	end
+end)
+
 local events = CreateFrame('Frame')
 
 local function SetGroupWatch(watch)
@@ -608,6 +792,8 @@ function Private:Refresh()
 	if changed then
 		Private:Layout()
 	end
+
+	UpdateClicks()
 end
 
 function Private:ScheduleRefresh(delay)
@@ -734,6 +920,19 @@ local function RebuildOrder()
 			center:SetAuraGroupEnabled(object.def.key, false)
 		end
 	end
+
+	-- Every spell a click may cast points back to its reminders, for the last cast choice
+	wipe(castMap)
+	for _, object in ipairs(objects) do
+		local def = object.def
+		local candidates = object.kind ~= 'group' and (def.cast or object.known or def.known or def.spells)
+		if candidates then
+			for _, spellID in ipairs(candidates) do
+				castMap[spellID] = castMap[spellID] or {}
+				castMap[spellID][object] = true
+			end
+		end
+	end
 end
 
 -- Custom pool objects are reused, a new spell list only swaps the candidate filter
@@ -746,7 +945,7 @@ function Private:SyncCustom()
 			object = CreateObject('aura', def, entry)
 			customObjects[i] = object
 		elseif object.def.spells ~= entry.spells then
-			SetFilters(object, { includeSpellIDs = SpellMap(entry.spells) })
+			SetFilters(object, { includeSpellIDs = IDMap(entry.spells) })
 		end
 
 		object.def = def
@@ -761,7 +960,7 @@ end
 -- The group counter shares the settings table and reads the list on its next count
 function Private:SetExtraSpells(object, spells)
 	object.settings.extra = spells
-	SetFilters(object, { includeSpellIDs = SpellMap(object.def.spells, spells) })
+	SetFilters(object, { includeSpellIDs = IDMap(object.def.spells, spells) })
 	Private:Refresh()
 end
 
@@ -786,6 +985,10 @@ local function BuildObjects()
 			object.available = not def.class and not def.enchant
 			object.reagents = def.reagents or (def.classReagents and def.classReagents[class])
 			object.known = def.classKnown and def.classKnown[class]
+
+			-- Items a click uses, weapon reminders take the class reagents (rogue poisons)
+			local items = def.use or (def.enchant and object.reagents)
+			object.items = items and IDMap(items)
 			tinsert(baseObjects, object)
 
 			if def.group then

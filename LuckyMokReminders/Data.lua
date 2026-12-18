@@ -7,6 +7,39 @@ local poisons = {
 	5237, 6951, 9186, 10918, 10920, 10921, 10922, 217345, 217346, 217347, 226374, 234444,
 }
 
+-- Poison families highest rank first, by the temporary enchant each rank applies (Forever 1.60.1 DB2)
+local instant = { 8928, 8927, 8926, 6950, 6949, 6947 }
+local deadly = { 20844, 8985, 8984, 2893, 2892 }
+local crippling = { 3776, 3775 }
+local mindNumbing = { 9186, 6951, 5237 }
+local wound = { 10922, 10921, 10920, 10918 }
+local occult = { 234444, 226374 }
+
+Private.PoisonEnchants = {
+	[323] = instant, [324] = instant, [325] = instant, [623] = instant, [624] = instant, [625] = instant,
+	[7] = deadly, [8] = deadly, [626] = deadly, [627] = deadly, [2630] = deadly,
+	[22] = crippling, [603] = crippling,
+	[35] = mindNumbing, [23] = mindNumbing, [643] = mindNumbing,
+	[703] = wound, [704] = wound, [705] = wound, [706] = wound,
+	[7254] = { 217345 }, [7255] = { 217346 }, [7256] = { 217347 },
+	[7542] = occult, [7651] = occult,
+}
+
+-- Every food that gives one of the food reminder's auras (Forever 1.60.1 DB2)
+local foods = {
+	724, 733, 787, 1017, 1082, 2680, 2681, 2682, 2683, 2684, 2685, 2687,
+	2888, 3220, 3662, 3663, 3664, 3665, 3666, 3726, 3727, 3728, 3729, 4457,
+	4592, 4593, 4594, 5095, 5472, 5474, 5476, 5477, 5479, 5480, 5525, 5526,
+	5527, 6038, 6290, 6316, 6887, 6888, 6890, 7806, 7807, 7808, 8364, 8957,
+	10841, 11584, 11950, 12209, 12210, 12212, 12213, 12214, 12215, 12216, 12218, 12224,
+	13810, 13813, 13851, 13927, 13928, 13929, 13930, 13931, 13932, 13933, 13934, 13935,
+	16766, 16971, 17197, 17198, 17222, 18045, 18254, 20074, 20452, 21023, 21072, 21217,
+	206177, 238637, 238638, 238639, 249865, 249866, 249867, 249868, 249869, 249870, 249871, 249872,
+	249873, 249874, 249875, 249876, 250065, 250066, 250067, 250068, 250069, 250070, 250071, 250072,
+	250073, 250074, 250075, 250076, 250077, 250078, 250079, 250080, 250081, 263509, 263512, 267341,
+	268912, 268913, 274971, 274976, 286152, 287973, 287974,
+}
+
 -- Every shaman weapon imbue by rank, Rockbiter, Flametongue, Frostbrand and Windfury (Forever 1.60.1 DB2)
 local imbues = {
 	8017, 8018, 8019, 10399, 16314, 16315, 16316, 8024, 8027, 8030, 16339, 16341, 16342,
@@ -18,7 +51,7 @@ local imbues = {
 Private.Reminders = {
 	-- Druid
 	{
-		key = 'markOfTheWild', class = 'DRUID', name = 1126, icon = 1126, group = 'ALL',
+		key = 'markOfTheWild', class = 'DRUID', name = 1126, icon = 1126, group = 'ALL', cast = { 1126, 5232, 6756, 5234, 8907, 9884, 9885 },
 		spells = { 1126, 5232, 6756, 5234, 8907, 9884, 9885, 21849, 21850 },
 	},
 	{
@@ -35,15 +68,15 @@ Private.Reminders = {
 		key = 'trueshotAura', class = 'HUNTER', name = 19506, icon = 19506,
 		spells = { 19506, 20905, 20906, 1299346, 1299348 },
 	},
-	-- The Lone Wolf talent replaces the pet
+	-- The Lone Wolf talent replaces the pet, Revive Pet follows when Call Pet fails on a dead one
 	{
 		key = 'hunterPet', class = 'HUNTER', label = L["Pet"], icon = 883, pet = true,
-		known = { 883 }, notKnown = { 415370 },
+		known = { 883 }, notKnown = { 415370 }, macro = { 883, 982 },
 	},
 
 	-- Mage
 	{
-		key = 'arcaneIntellect', class = 'MAGE', name = 1459, icon = 1459, group = 'MANA',
+		key = 'arcaneIntellect', class = 'MAGE', name = 1459, icon = 1459, group = 'MANA', cast = { 1459, 1460, 1461, 10156, 10157 },
 		spells = { 1459, 1460, 1461, 10156, 10157, 23028 },
 	},
 	{
@@ -72,15 +105,15 @@ Private.Reminders = {
 
 	-- Priest
 	{
-		key = 'fortitude', class = 'PRIEST', name = 1243, icon = 1243, group = 'ALL',
+		key = 'fortitude', class = 'PRIEST', name = 1243, icon = 1243, group = 'ALL', cast = { 1243, 1244, 1245, 2791, 10937, 10938 },
 		spells = { 1243, 1244, 1245, 2791, 10937, 10938, 21562, 21564 },
 	},
 	{
-		key = 'divineSpirit', class = 'PRIEST', name = 14752, icon = 14752, group = 'MANA',
+		key = 'divineSpirit', class = 'PRIEST', name = 14752, icon = 14752, group = 'MANA', cast = { 14752, 14818, 14819, 27841 },
 		spells = { 14752, 14818, 14819, 27841, 27681 },
 	},
 	{
-		key = 'shadowProtection', class = 'PRIEST', name = 976, icon = 976, group = 'ALL', disabled = true,
+		key = 'shadowProtection', class = 'PRIEST', name = 976, icon = 976, group = 'ALL', disabled = true, cast = { 976, 10957, 10958 },
 		spells = { 976, 10957, 10958, 27683 },
 	},
 	{
@@ -127,7 +160,7 @@ Private.Reminders = {
 
 	-- Consumables, every Well Fed aura plus the stat foods that use other names
 	{
-		key = 'food', label = L["Food"], icon = 19705, load = 'RAID',
+		key = 'food', label = L["Food"], icon = 19705, load = 'RAID', use = foods,
 		spells = {
 			19705, 19706, 19708, 19709, 19710, 19711, 24799, 24870, 25694, 25941,
 			1225778, 1225779, 1225780, 1225782, 1248406, 1248420, 1248421, 1248422, 1248688, 1249519,
@@ -138,8 +171,10 @@ Private.Reminders = {
 	{
 		key = 'flask', label = L["Flask"], icon = 17626, load = 'RAID',
 		spells = { 17626, 17627, 17628, 17629, 1293740, 1293741, 1293742, 1293743 },
+		use = { 13510, 13511, 13512, 13513, 274273, 274274, 274275, 274276 },
 	},
 	-- Rogue weapon reminders wait for a poison in the bags, shaman ones for a known imbue
+	-- A click applies the poison family last seen on the slot or casts the last cast imbue, other classes get no click
 	{
 		key = 'mainHand', label = L["Main Hand"], enchant = 'MainHand', load = 'RAID',
 		classLoad = { ROGUE = 'ALWAYS', SHAMAN = 'ALWAYS' }, classDisabled = { HUNTER = true }, classReagents = { ROGUE = poisons }, classKnown = { SHAMAN = imbues },
@@ -150,7 +185,7 @@ Private.Reminders = {
 	},
 	-- The Elemental Attractor casts the buff and is not used up, the reminder waits for one in the bags
 	{
-		key = 'magicalAwareness', name = 1297774, icon = 1297774, reagents = { 281371 },
+		key = 'magicalAwareness', name = 1297774, icon = 1297774, reagents = { 281371 }, use = { 281371 },
 		spells = { 1297774 },
 	},
 

@@ -338,15 +338,18 @@ local function CreateRow(parent, settings)
 
 	row.enable = CreateCheckbox(row, '', Get('enabled'), Set('enabled'))
 	row.enable:SetPoint('LEFT', icon, 'RIGHT', 4, 0)
-	row.enable.Text:SetWidth(160)
+	row.enable.Text:SetWidth(130)
 	row.enable.Text:SetWordWrap(false)
 	row.enable.Text:SetJustifyH('LEFT')
 
+	row.click = CreateCheckbox(row, '', Get('click'), Set('click'))
+	row.click:SetPoint('LEFT', 190, 0)
+
 	row.load = CreateDropdown(row, nil, Private.LoadOptions, 140, Get('load'), Set('load'))
-	row.load:SetPoint('LEFT', 222, 0)
+	row.load:SetPoint('LEFT', 228, 0)
 
 	row.text = CreateEditBox(row, 80, Get('text'), Set('text'))
-	row.text:SetPoint('LEFT', 374, 0)
+	row.text:SetPoint('LEFT', 380, 0)
 
 	-- Aura reminders only, the box shows the stored list again once unknown IDs are dropped
 	row.extra = CreateEditBox(row, 70, function()
@@ -356,13 +359,13 @@ local function CreateRow(parent, settings)
 		Private:SetExtraSpells(row.object, ParseSpells(text))
 		row.extra:Refresh()
 	end)
-	row.extra:SetPoint('LEFT', 466, 0)
+	row.extra:SetPoint('LEFT', 472, 0)
 
 	row.group = CreateCheckbox(row, L["Group"], Get('group'), Set('group'))
-	row.group:SetPoint('LEFT', 546, 0)
+	row.group:SetPoint('LEFT', 552, 0)
 
 	row.delete = CreateButton(row, L["Delete"], 70, function() Private:RemoveCustom(row.index) Private:RefreshReminderRows() end)
-	row.delete:SetPoint('LEFT', 546, 0)
+	row.delete:SetPoint('LEFT', 552, 0)
 
 	return row
 end
@@ -384,8 +387,13 @@ local function CreateRemindersPanel()
 	extraNote:SetWidth(600)
 	extraNote:SetJustifyH('LEFT')
 
+	local clickNote = CreateTitle(panel, L["Click: out of combat, clicking a reminder casts its spell or uses its item."], 'GameFontHighlightSmall')
+	clickNote:SetPoint('TOPLEFT', extraNote, 'BOTTOMLEFT', 0, -2)
+	clickNote:SetWidth(600)
+	clickNote:SetJustifyH('LEFT')
+
 	local scroll = CreateFrame('ScrollFrame', nil, panel, 'ScrollFrameTemplate')
-	scroll:SetPoint('TOPLEFT', extraNote, 'BOTTOMLEFT', -8, -12)
+	scroll:SetPoint('TOPLEFT', clickNote, 'BOTTOMLEFT', -8, -12)
 	scroll:SetPoint('BOTTOMRIGHT', -30, 8)
 
 	local content = CreateFrame('Frame', nil, scroll)
@@ -394,9 +402,10 @@ local function CreateRemindersPanel()
 
 	local headers = {
 		{ L["Reminder"], 34 },
-		{ L["Load"], 226 },
-		{ L["Custom Text"], 378 },
-		{ L["Also Counts"], 470 },
+		{ L["Click"], 194 },
+		{ L["Load"], 232 },
+		{ L["Custom Text"], 384 },
+		{ L["Also Counts"], 476 },
 	}
 
 	for _, header in ipairs(headers) do
@@ -476,6 +485,10 @@ local function CreateRemindersPanel()
 				label = GetRowLabel(entry.object)
 				texture = GetRowIcon(entry.object)
 			end
+
+			-- Weapon reminders only click for rogue poisons and shaman imbues
+			local object = entry.object
+			row.click:SetShown(not object or not object.def.enchant or (object.items or object.known) and true or false)
 
 			row.icon:SetTexture(texture)
 			row.enable.Text:SetText(label)
