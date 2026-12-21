@@ -120,6 +120,10 @@ Private.Reminders = {
 		key = 'innerFire', class = 'PRIEST', name = 588, icon = 588,
 		spells = { 588, 7128, 602, 1006, 10951, 10952 },
 	},
+	{
+		key = 'shadowguard', class = 'PRIEST', name = 18137, icon = 18137, disabled = true,
+		spells = { 18137, 19308, 19309, 19310, 19311, 19312 },
+	},
 
 	-- Shaman
 	{
