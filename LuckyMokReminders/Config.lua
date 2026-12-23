@@ -14,16 +14,11 @@ local unpack = unpack
 local CreateFrame = CreateFrame
 local CreateMinimalSliderFormatter = CreateMinimalSliderFormatter
 local DoesSpellExist = C_Spell.DoesSpellExist
-local GetInventoryItemTexture = GetInventoryItemTexture
-local GetSpellName = C_Spell.GetSpellName
-local GetSpellTexture = C_Spell.GetSpellTexture
 local InCombatLockdown = InCombatLockdown
 local Settings = Settings
 
 local ColorPickerFrame = ColorPickerFrame
 local MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin
-local INVSLOT_MAINHAND = INVSLOT_MAINHAND
-local INVSLOT_OFFHAND = INVSLOT_OFFHAND
 
 local widgets = {}
 
@@ -306,20 +301,6 @@ local function CreateGeneralPanel()
 	return panel
 end
 
-local function GetRowLabel(object)
-	local def = object.def
-	return def.label or GetSpellName(def.name or def.spells[1]) or '?'
-end
-
-local function GetRowIcon(object)
-	local def = object.def
-	if def.enchant then
-		return GetInventoryItemTexture('player', def.enchant == 'MainHand' and INVSLOT_MAINHAND or INVSLOT_OFFHAND) or 134400
-	end
-
-	return GetSpellTexture(def.icon or def.spells[1]) or 134400
-end
-
 local function CreateRow(parent, settings)
 	local row = CreateFrame('Frame', nil, parent)
 	row:SetSize(620, 30)
@@ -445,71 +426,51 @@ local function CreateRemindersPanel()
 	local add = CreateButton(content, L["Add"], 80, AddCustom)
 	add:SetPoint('LEFT', input, 'RIGHT', 8, 0)
 
+	-- Index is the position in classDB.custom, nil for a data reminder
+	local function ShowRow(i, object, index, y)
+		local row = rows[i]
+		if not row then
+			row = CreateRow(content, object.settings)
+			rows[i] = row
+		end
+
+		row.settings = object.settings
+		row.index = index
+		row.object = object
+
+		row.icon:SetTexture(Private:GetIcon(object))
+		row.enable.Text:SetText(Private:GetName(object) or '?')
+
+		-- Weapon reminders only click for rogue poisons and shaman imbues
+		row.click:SetShown(not object.def.enchant or (object.items or object.known) ~= nil)
+		row.extra:SetShown(not index and object.kind == 'aura')
+		row.group:SetShown(object.def.group ~= nil)
+		row.delete:SetShown(index ~= nil)
+
+		row:SetPoint('TOPLEFT', 0, y)
+		row:Show()
+	end
+
 	function Private:RefreshReminderRows()
-		local entries = {}
+		local count, y = 0, -24
 		for _, object in ipairs(Private.BaseObjects) do
 			if object.kind ~= 'group' then
-				tinsert(entries, { object = object, settings = object.settings })
+				count = count + 1
+				ShowRow(count, object, nil, y)
+				y = y - 32
 			end
 		end
 
-		local baseCount = #entries
-		for index, entry in ipairs(Private.classDB.custom) do
-			tinsert(entries, { custom = entry, index = index, settings = entry })
-		end
+		customTitle:SetPoint('TOPLEFT', 4, y - 16)
+		y = y - 88
 
-		local y = -24
-		for i, entry in ipairs(entries) do
-			local row = rows[i]
-			if not row then
-				row = CreateRow(content, entry.settings)
-				rows[i] = row
-			end
-
-			if i == baseCount + 1 then
-				y = y - 16
-				customTitle:ClearAllPoints()
-				customTitle:SetPoint('TOPLEFT', 4, y)
-				y = y - 72
-			end
-
-			row.settings = entry.settings
-			row.index = entry.index
-			row.object = entry.object
-
-			local label, texture
-			if entry.custom then
-				label = GetSpellName(entry.custom.spells[1]) or '?'
-				texture = GetSpellTexture(entry.custom.spells[1]) or 134400
-			else
-				label = GetRowLabel(entry.object)
-				texture = GetRowIcon(entry.object)
-			end
-
-			-- Weapon reminders only click for rogue poisons and shaman imbues
-			local object = entry.object
-			row.click:SetShown(not object or not object.def.enchant or (object.items or object.known) and true or false)
-
-			row.icon:SetTexture(texture)
-			row.enable.Text:SetText(label)
-			row.extra:SetShown(entry.object and entry.object.kind == 'aura' or false)
-			row.group:SetShown(entry.object and entry.object.def.group and true or false)
-			row.delete:SetShown(entry.custom and true or false)
-
-			row:ClearAllPoints()
-			row:SetPoint('TOPLEFT', 0, y)
-			row:Show()
+		for index in ipairs(Private.classDB.custom) do
+			count = count + 1
+			ShowRow(count, Private.CustomObjects[index], index, y)
 			y = y - 32
 		end
 
-		if baseCount == #entries then
-			y = y - 16
-			customTitle:ClearAllPoints()
-			customTitle:SetPoint('TOPLEFT', 4, y)
-			y = y - 72
-		end
-
-		for i = #entries + 1, #rows do
+		for i = count + 1, #rows do
 			rows[i]:Hide()
 		end
 
@@ -541,7 +502,7 @@ SlashCmdList.LUCKYMOKREMINDERS = function(msg)
 
 	local command = strlower(strtrim(msg or ''))
 	if command == 'unlock' or command == 'lock' or command == 'move' then
-		Private:SetUnlocked(not Private.unlocked)
+		Private:SetUnlocked(command ~= 'lock' and not Private.unlocked)
 	elseif command == 'reset' then
 		Private:ResetPosition()
 	else

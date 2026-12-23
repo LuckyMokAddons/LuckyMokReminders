@@ -75,6 +75,7 @@ local objects = {}
 local baseObjects = {}
 local customObjects = {}
 Private.BaseObjects = baseObjects
+Private.CustomObjects = customObjects
 local partyUnits, raidUnits = {}, {}
 for i = 1, 4 do partyUnits[i] = 'party' .. i end
 for i = 1, 40 do raidUnits[i] = 'raid' .. i end
@@ -82,7 +83,7 @@ local trackable = {}
 local castMap = {}
 
 local inCombat, instanceType, playerGUID, petMissing, trackingActive = false, 'none', nil, false, false
-local layoutDirty, refreshPending, watchingGroup = true, false, false
+local layoutDirty, refreshPending, groupPending, watchingGroup = true, false, false, false
 local clickPending, watchingClicks = false, false
 
 local holder = CreateFrame('Frame', 'LuckyMokRemindersAnchor', UIParent)
@@ -252,27 +253,18 @@ local function CreateObject(kind, def, settings)
 	return object
 end
 
-local function GetLabel(object)
-	local text = object.settings.text
-	if text ~= '' then
-		return text
-	end
-
+function Private:GetName(object)
 	local def = object.def
-	return def.label or GetSpellName(def.name or def.spells[1]) or ''
+	return def.label or GetSpellName(def.name or def.spells[1])
 end
 
-local function UpdateIcon(object)
+function Private:GetIcon(object)
 	local def = object.def
-	local texture
-
 	if def.enchant then
-		texture = GetInventoryItemTexture('player', EnchantSlots[def.enchant])
-	else
-		texture = GetSpellTexture(def.icon or def.spells[1])
+		return GetInventoryItemTexture('player', EnchantSlots[def.enchant]) or 134400
 	end
 
-	object.icon:SetTexture(texture or 134400)
+	return GetSpellTexture(def.icon or def.spells[1]) or 134400
 end
 
 local function ApplyStyle(object, cellWidth, cellHeight, growth, extent)
@@ -281,6 +273,7 @@ local function ApplyStyle(object, cellWidth, cellHeight, growth, extent)
 	local textHeight = db.textSize + 4
 	local position = db.showText and db.textPosition
 	local border, text, content = object.border, object.text, object.content
+	local customText = object.settings.text
 
 	content:ClearAllPoints()
 	content:SetPoint(growth.start, object.slot, growth.start)
@@ -321,14 +314,14 @@ local function ApplyStyle(object, cellWidth, cellHeight, growth, extent)
 	local color = db.textColor
 	text:SetFont(font, db.textSize, db.textOutline == 'NONE' and '' or db.textOutline)
 	text:SetTextColor(color.r, color.g, color.b)
-	text:SetText(GetLabel(object))
+	text:SetText(customText ~= '' and customText or Private:GetName(object) or '')
 	text:SetShown(db.showText)
 
 	if object.count then
 		object.count:SetFont(font, max(8, size * 0.45), 'OUTLINE')
 	end
 
-	UpdateIcon(object)
+	object.icon:SetTexture(Private:GetIcon(object))
 
 	-- Present aura makes the container exactly one stride plus the 1px empty size wide, closing the slot
 	local container = object.container
@@ -572,9 +565,9 @@ local function GetItem(object)
 end
 
 -- The last cast candidate while known, else the first known one, by name so the highest rank casts
-local function GetSpell(object, candidates)
+local function GetSpell(object)
 	local last, first = object.settings.lastCast
-	for _, spellID in ipairs(candidates) do
+	for _, spellID in ipairs(object.candidates) do
 		if IsSpellKnown(spellID) then
 			if spellID == last then
 				return GetSpellName(spellID)
@@ -624,8 +617,7 @@ local function GetAction(object)
 		return 'item', 'item:' .. itemID
 	end
 
-	local candidates = def.cast or object.known or def.known or def.spells
-	local name = candidates and GetSpell(object, candidates)
+	local name = object.candidates and GetSpell(object)
 	if name then
 		return 'spell', name
 	end
@@ -673,7 +665,7 @@ local function UpdateClicks()
 		local actionType, value
 
 		if object.settings.click and object.kind ~= 'group' then
-			watch = true
+			watch = Private.db.enabled
 
 			if enabled and object.active and IsMissing(object) then
 				actionType, value = GetAction(object)
@@ -736,18 +728,25 @@ local function SetGroupWatch(watch)
 	end
 end
 
+local function IsLoaded(object)
+	local def, settings = object.def, object.settings
+	if not settings.enabled or not object.available or not CheckLoad(settings.load) then return false end
+	if def.pet and (not petMissing or IsMounted()) then return false end
+	if def.tracking and trackingActive then return false end
+	if object.reagents and not HasItem(object.reagents) then return false end
+
+	return not (def.items and HasItem(def.items))
+end
+
 function Private:Refresh()
 	refreshPending = false
 
 	local db = Private.db
-	if not db then return end
-
 	local preview = Private.unlocked
 	local hidden = not preview and (not db.enabled or UnitIsDeadOrGhost('player') or (db.hideTaxi and UnitOnTaxi('player')) or (db.hideResting and IsResting()) or (db.hideCombat and inCombat))
 	holder:SetShown(not hidden)
 
 	local restricted = ShouldAurasBeSecret()
-	local mounted = IsMounted()
 	local wantsGroup, changed = false, layoutDirty
 
 	for _, object in ipairs(objects) do
@@ -772,7 +771,8 @@ function Private:Refresh()
 
 			active = missing > 0
 		else
-			object.loaded = settings.enabled and object.available and CheckLoad(settings.load) and (not object.def.pet or (petMissing and not mounted)) and (not object.reagents or HasItem(object.reagents)) and (not object.def.items or not HasItem(object.def.items)) and (not object.def.tracking or not trackingActive) or false
+			-- Containers run without the holder, turning the addon off has to unload them
+			object.loaded = db.enabled and IsLoaded(object)
 
 			if preview then
 				active = settings.enabled and object.available or false
@@ -796,11 +796,17 @@ function Private:Refresh()
 	UpdateClicks()
 end
 
-function Private:ScheduleRefresh(delay)
+function Private:ScheduleRefresh()
 	if refreshPending then return end
 	refreshPending = true
 
-	C_Timer_After(delay or 0.1, Private.Refresh)
+	C_Timer_After(0.1, Private.Refresh)
+end
+
+-- Own timer, so the slow group recount never holds back a regular refresh
+local function RefreshGroup()
+	groupPending = false
+	Private:Refresh()
 end
 
 local function IsKnown(spells)
@@ -836,7 +842,7 @@ local function UpdateEquipment()
 	for _, object in ipairs(baseObjects) do
 		if object.kind == 'enchant' then
 			object.available = HasWeapon(EnchantSlots[object.def.enchant]) and (not object.known or IsKnown(object.known))
-			UpdateIcon(object)
+			object.icon:SetTexture(Private:GetIcon(object))
 		end
 	end
 end
@@ -924,10 +930,8 @@ local function RebuildOrder()
 	-- Every spell a click may cast points back to its reminders, for the last cast choice
 	wipe(castMap)
 	for _, object in ipairs(objects) do
-		local def = object.def
-		local candidates = object.kind ~= 'group' and (def.cast or object.known or def.known or def.spells)
-		if candidates then
-			for _, spellID in ipairs(candidates) do
+		if object.candidates then
+			for _, spellID in ipairs(object.candidates) do
 				castMap[spellID] = castMap[spellID] or {}
 				castMap[spellID][object] = true
 			end
@@ -950,6 +954,7 @@ function Private:SyncCustom()
 
 		object.def = def
 		object.settings = entry
+		object.candidates = entry.spells
 		object.available = true
 	end
 
@@ -985,6 +990,7 @@ local function BuildObjects()
 			object.available = not def.class and not def.enchant
 			object.reagents = def.reagents or (def.classReagents and def.classReagents[class])
 			object.known = def.classKnown and def.classKnown[class]
+			object.candidates = def.cast or object.known or def.known or def.spells
 
 			-- Items a click uses, weapon reminders take the class reagents (rogue poisons)
 			local items = def.use or (def.enchant and object.reagents)
@@ -1003,8 +1009,9 @@ end
 events:RegisterEvent('PLAYER_LOGIN')
 events:SetScript('OnEvent', function(_, event, arg1)
 	if event == 'UNIT_AURA' or event == 'UNIT_CONNECTION' or event == 'UNIT_FLAGS' then
-		if arg1 and not issecretvalue(arg1) and (strmatch(arg1, '^party%d') or strmatch(arg1, '^raid%d')) then
-			Private:ScheduleRefresh(1)
+		if not groupPending and arg1 and not issecretvalue(arg1) and (strmatch(arg1, '^party%d') or strmatch(arg1, '^raid%d')) then
+			groupPending = true
+			C_Timer_After(1, RefreshGroup)
 		end
 	elseif event == 'UNIT_PET' or event == 'UNIT_HEALTH' then
 		UpdatePet()
