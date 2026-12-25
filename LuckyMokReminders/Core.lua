@@ -167,6 +167,50 @@ function Private:RemoveCustom(section, index)
 	Private:SyncCustom()
 end
 
+-- Nil once nothing is left, the reminder then works like for a class without that list
+local function GetIncluded(ids, excluded)
+	if not ids or not excluded then return ids end
+
+	local included = {}
+	for _, id in ipairs(ids) do
+		if not excluded[id] then
+			tinsert(included, id)
+		end
+	end
+
+	return #included > 0 and included or nil
+end
+
+-- What a reminder waits for, casts and uses, without the spells and items turned off in its settings
+function Private:UpdateLists(object)
+	local def, excluded, class = object.def, object.settings.excluded, Private.Class
+	object.reagents = def.reagents or GetIncluded(def.classReagents and def.classReagents[class], excluded)
+	object.known = def.classKnown and def.classKnown[class]
+	object.shield = GetIncluded(def.classShield and def.classShield[class], excluded)
+	object.candidates = def.cast or GetIncluded(def.classCast and def.classCast[class], excluded) or GetIncluded(object.known, excluded) or def.known or def.spells
+
+	-- Items a click uses, weapon reminders take the class reagents first (rogue poisons)
+	local items = (def.enchant and object.reagents) or def.use
+	object.items = items and Private:IDMap(items)
+end
+
+-- Settings of another class have no object and are only saved
+function Private:SetExcluded(settings, ids, excluded)
+	for _, id in ipairs(ids) do
+		settings.excluded[id] = excluded or nil
+	end
+
+	for _, object in ipairs(baseObjects) do
+		if object.settings == settings then
+			Private:UpdateLists(object)
+		end
+	end
+
+	Private:UpdateEquipment()
+	Private:UpdateCastMap()
+	Private:Refresh()
+end
+
 local function BuildObjects()
 	local class = Private.Class
 
@@ -175,14 +219,7 @@ local function BuildObjects()
 			local settings = Private:GetSettings(def)
 			local object = Private:CreateObject((def.enchant and 'enchant') or (def.target and 'target') or (def.spells and 'aura') or 'plain', def, settings)
 			object.available = not def.class and not def.enchant
-			object.reagents = def.reagents or (def.classReagents and def.classReagents[class])
-			object.known = def.classKnown and def.classKnown[class]
-			object.shield = def.classShield and def.classShield[class]
-			object.candidates = def.cast or (def.classCast and def.classCast[class]) or object.known or def.known or def.spells
-
-			-- Items a click uses, weapon reminders take the class reagents first (rogue poisons)
-			local items = (def.enchant and object.reagents) or def.use
-			object.items = items and Private:IDMap(items)
+			Private:UpdateLists(object)
 			tinsert(baseObjects, object)
 
 			if def.group then
@@ -271,7 +308,7 @@ events:SetScript('OnEvent', function(_, event, _, _, spellID)
 			if object.def.pet then
 				events:RegisterUnitEvent('UNIT_PET', 'player')
 				events:RegisterUnitEvent('UNIT_HEALTH', 'pet')
-			elseif object.reagents or object.def.items then
+			elseif object.def.reagents or object.def.classReagents or object.def.items then
 				events:RegisterEvent('BAG_UPDATE_DELAYED')
 			elseif object.def.cooldown then
 				events:RegisterEvent('SPELL_UPDATE_COOLDOWN')

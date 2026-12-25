@@ -48,6 +48,15 @@ Private.WeaponTypes = {
 	[277498] = daggers, [277488] = daggers, [275067] = daggers, [277489] = swords,
 }
 
+-- Soulbound warlock stones and mage only scrolls, the settings list them for no other class (Forever 1.60.1 DB2)
+Private.ItemClasses = {
+	[13701] = 'WARLOCK', [13700] = 'WARLOCK', [13699] = 'WARLOCK', [1254] = 'WARLOCK',
+	[13603] = 'WARLOCK', [13602] = 'WARLOCK', [5522] = 'WARLOCK',
+	[277500] = 'MAGE', [277501] = 'MAGE', [277502] = 'MAGE', [277503] = 'MAGE', [277494] = 'MAGE', [277495] = 'MAGE',
+	[277496] = 'MAGE', [277497] = 'MAGE', [277485] = 'MAGE', [277486] = 'MAGE', [277487] = 'MAGE', [274947] = 'MAGE',
+	[277498] = 'MAGE', [277488] = 'MAGE', [275067] = 'MAGE', [277489] = 'MAGE',
+}
+
 Private.EnchantItems = {
 	[323] = instant, [324] = instant, [325] = instant, [623] = instant, [624] = instant, [625] = instant,
 	[7] = deadly, [8] = deadly, [626] = deadly, [627] = deadly, [2630] = deadly,

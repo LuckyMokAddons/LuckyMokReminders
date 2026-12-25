@@ -90,9 +90,11 @@ function Private:GetOwnedItem(items)
 	end
 end
 
--- Checks level and class, and for some weapon items the type of the held weapon
+-- Checks the settings, level and class, and for some weapon items the type of the held weapon
 function Private:CanUseItem(object, itemID)
-	local types = Private.WeaponTypes[itemID]
+	local types, excluded = Private.WeaponTypes[itemID], object.settings.excluded
+	if excluded and excluded[itemID] then return false end
+
 	return CanUseItem(itemID) and (not types or types[object.weaponType] or false)
 end
 

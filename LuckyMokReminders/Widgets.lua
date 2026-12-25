@@ -87,7 +87,7 @@ function Widgets:Group(parent, label)
 					column, y, height = 0, y - height - 6, 0
 				end
 
-				widget:SetPoint('TOPLEFT', 12 + column * 192 - (widget.indent or 0), y)
+				widget:SetPoint('TOPLEFT', 12 + column * 240 - (widget.indent or 0), y)
 				widget:Refresh()
 				column, height = column + 1, max(height, widget:GetHeight())
 			end

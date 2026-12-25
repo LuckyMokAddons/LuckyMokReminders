@@ -59,7 +59,7 @@ Everything else shows everywhere.
 ## Good to Know
 
 - **Click the reminder itself:** turn on Click to Use for a reminder and its own icon casts the buff or uses the item (out of combat).
-- **Weapon enchants:** oils, stones, imbues, rites and WoW: Forever poisons are set up per class under Main Hand and Off Hand.
+- **Weapon enchants:** oils, stones, imbues, rites and WoW: Forever poisons are set up per class under Main Hand and Off Hand. Uncheck the ones you never want to use.
 - **Alts:** all your characters share the Default profile until you pick another one, and you can set up every class from any of them.
 - **Short names:** long spell names show a short text under the icon, like Stamina for Power Word: Fortitude. Change it under Custom Text.
 - **Similar buffs:** if another buff should count too, add its spell ID under Additional IDs for this reminder, for example Camp Benefits (1229741) for Arcane Intellect on WoW: Forever.

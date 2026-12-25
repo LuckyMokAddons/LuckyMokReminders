@@ -127,6 +127,10 @@ function Private:LoadSection(section)
 				settings.extra = {}
 			end
 
+			if def.enchant and type(settings.excluded) ~= 'table' then
+				settings.excluded = {}
+			end
+
 			if def.group and settings.group == nil then
 				settings.group = false
 			end

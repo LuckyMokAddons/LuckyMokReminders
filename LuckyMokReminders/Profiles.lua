@@ -31,9 +31,12 @@ function Private:SetProfile(name)
 
 		if object.kind == 'aura' then
 			Private:SetFilters(object, object.def.spells, object.settings.extra)
+		elseif object.kind == 'enchant' then
+			Private:UpdateLists(object)
 		end
 	end
 
+	Private:UpdateEquipment()
 	Private:UpdatePosition()
 	Private:SyncCustom()
 	Private:ResetOptions()

@@ -56,7 +56,7 @@ local function GetSpell(object)
 	local last = not object.def.ordered and object.settings.lastCast
 	local first
 
-	for _, spellID in ipairs(object.hasShield and object.shield or object.candidates) do
+	for _, spellID in ipairs(object.hasShield and object.shield or object.candidates or {}) do
 		if IsSpellKnown(spellID) then
 			if spellID == last then
 				return GetSpellName(spellID)
@@ -113,7 +113,7 @@ local function GetAction(object)
 	end
 
 	-- A known imbue goes before an item, other reminders with items never cast
-	local name = (def.enchant or not object.items) and object.candidates and GetSpell(object)
+	local name = (def.enchant or not object.items) and GetSpell(object)
 	if name then
 		return 'spell', name
 	end

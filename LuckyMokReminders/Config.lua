@@ -6,7 +6,9 @@ local LibStub = LibStub
 local LDB = LibStub('LibDataBroker-1.1')
 local LDBI = LibStub('LibDBIcon-1.0')
 
+local ceil = math.ceil
 local concat = table.concat
+local floor = math.floor
 local format = string.format
 local gmatch = string.gmatch
 local ipairs = ipairs
@@ -17,12 +19,20 @@ local strtrim = strtrim
 local tinsert = table.insert
 local tonumber = tonumber
 local unpack = unpack
+local wipe = table.wipe
 
+local CreateAtlasMarkup = CreateAtlasMarkup
 local CreateFrame = CreateFrame
 local DoesSpellExist = C_Spell.DoesSpellExist
 local GetClassAtlas = GetClassAtlas
+local GetItemIconByID = C_Item.GetItemIconByID
+local GetItemNameByID = C_Item.GetItemNameByID
+local GetItemReagentQualityInfo = C_TradeSkillUI.GetItemReagentQualityInfo
 local GetPixelToUIUnitFactor = PixelUtil.GetPixelToUIUnitFactor
+local GetSpellName = C_Spell.GetSpellName
+local GetSpellTexture = C_Spell.GetSpellTexture
 local IsShiftKeyDown = IsShiftKeyDown
+local RequestLoadItemDataByID = C_Item.RequestLoadItemDataByID
 local Settings = Settings
 local StaticPopup_Show = StaticPopup_Show
 
@@ -112,6 +122,38 @@ local function GetEntries(name)
 	return entries
 end
 
+-- Everything a weapon reminder can cast or use for a class, in the order of the Data files
+-- Ranks of a spell share its name and one checkbox, a cast by name takes the highest anyway
+local function GetUsable(def, class)
+	local usable, spellByName = {}, {}
+
+	for _, lists in ipairs({ def.classCast or {}, def.classKnown or {}, def.classShield or {} }) do
+		for _, spellID in ipairs(lists[class] or {}) do
+			local name = GetSpellName(spellID) or spellID
+			local spell = spellByName[name]
+			if not spell then
+				spell = { name = name, ids = {} }
+				spellByName[name] = spell
+				tinsert(usable, spell)
+			end
+
+			spell.id = spellID
+			tinsert(spell.ids, spellID)
+		end
+	end
+
+	local itemClasses = Private.ItemClasses or {}
+	for _, items in ipairs({ def.classReagents and def.classReagents[class] or {}, def.use }) do
+		for _, itemID in ipairs(items) do
+			if (itemClasses[itemID] or class) == class then
+				tinsert(usable, { id = itemID, ids = { itemID } })
+			end
+		end
+	end
+
+	return usable
+end
+
 -- Every section that is not a class
 local SectionNames = {
 	SETTINGS = { icon = [[Interface\Icons\Trade_Engineering]], text = L["Global Settings"] },
@@ -192,6 +234,7 @@ function SelectEntry(newSection, newEntry)
 	CommitBoxes()
 	sectionPage.input:SetText('')
 	section, entry = newSection, newEntry
+	reminderPage.usableScroll:SetVerticalScroll(0)
 	RefreshConfig()
 end
 
@@ -225,7 +268,7 @@ local function CreateNavigation()
 		tinsert(navButtons, button)
 	end
 
-	local width = (600 - padding * 2) / 3
+	local width = (740 - padding * 2) / 3
 	for index, name in ipairs({ 'SETTINGS', 'GENERAL', 'PROFILES' }) do
 		local button = Widgets:Button(header, SectionNames[name].text, width)
 		button:SetPoint('TOPLEFT', padding + (index - 1) * (width + 8), -padding)
@@ -377,9 +420,9 @@ local function CreateProfilesPage()
 
 	-- In the second and third column, next to the current profile
 	local newTitle = Widgets:Title(general, L["New Profile"])
-	newTitle:SetPoint('TOPLEFT', 204, -8)
+	newTitle:SetPoint('TOPLEFT', 252, -8)
 
-	local input = Widgets:InputBox(general, 178)
+	local input = Widgets:InputBox(general, 226)
 	input:SetPoint('TOPLEFT', newTitle, 'BOTTOMLEFT', 6, -6)
 	input:SetMaxLetters(50)
 	Widgets:Tooltip(input, L["New Profile"], L["Creates a profile with the default settings and switches to it."])
@@ -414,7 +457,7 @@ local function CreateProfilesPage()
 	local reset = Widgets:Button(general, L["Restore Defaults"], 180, function()
 		Confirm(format(L["Reset every setting of %s?"], Private.profile), function() Private:ResetProfile() end)
 	end)
-	reset:SetPoint('LEFT', delete.dropdown, 'RIGHT', 32, 0)
+	reset:SetPoint('LEFT', delete.dropdown, 'RIGHT', 80, 0)
 
 	local panel = CreateFrame('Frame', nil, page, not Widgets.Skins and 'InsetFrameTemplate' or nil)
 	panel:SetPoint('TOPLEFT', general, 'BOTTOMLEFT', 0, -26)
@@ -431,7 +474,7 @@ local function CreateProfilesPage()
 		panel.Bg:SetColorTexture(0, 0, 0)
 	end
 
-	local scroll, box = CreateScroll(panel, 560, 'EditBox')
+	local scroll, box = CreateScroll(panel, 700, 'EditBox')
 	scroll:SetPoint('TOPLEFT', 6, -6)
 	scroll:SetPoint('BOTTOMRIGHT', -24, 6)
 	scroll:EnableMouse(true)
@@ -475,7 +518,7 @@ local function CreateSectionPage()
 	local note = Widgets:Title(page, L["These reminders are shared by all classes."], 'GameFontHighlightSmall')
 	note:SetPoint('TOPLEFT', page.icon, 'BOTTOMLEFT', 0, -8)
 
-	local scroll, content = CreateScroll(page, 580)
+	local scroll, content = CreateScroll(page, 720)
 	scroll:SetPoint('TOPLEFT', 0, -66)
 	scroll:SetPoint('BOTTOMRIGHT', -20, 60)
 
@@ -503,7 +546,7 @@ local function CreateSectionPage()
 	add:SetPoint('LEFT', input, 'RIGHT', 10, 0)
 
 	local function CreateRow(index)
-		local row = CreateListRow(content, 580, 28)
+		local row = CreateListRow(content, 720, 28)
 		row:SetPoint('TOPLEFT', 0, -(index - 1) * 28)
 		row.icon:SetPoint('LEFT', 32, 0)
 
@@ -544,6 +587,115 @@ local function CreateSectionPage()
 	end
 
 	return page
+end
+
+-- Weapon reminders only, a checkbox for everything the class can put on the weapon
+local function CreateUsableList(page)
+	local list = CreateFrame('Frame', nil, page)
+	local rows, itemRows = {}, {}
+
+	local title = Widgets:Title(list, L["Spells and Items"])
+	title:SetPoint('TOPLEFT', 12, 0)
+
+	local note = Widgets:Title(list, L["Unchecked ones are never offered or used."], 'GameFontHighlightSmall')
+	note:SetPoint('LEFT', title, 'RIGHT', 8, 0)
+
+	local scroll, content = CreateScroll(list, 720)
+	scroll:SetPoint('TOPLEFT', 0, -20)
+	scroll:SetPoint('BOTTOMRIGHT', -20, 0)
+	page.usableScroll = scroll
+
+	-- Only spells carry a name, item names can arrive later
+	local function ShowRow(row)
+		local id, name = row.usable.id, row.usable.name
+		if name then
+			row.icon:SetTexture(GetSpellTexture(id))
+			row.text:SetText(name)
+		else
+			local quality = GetItemReagentQualityInfo(id)
+			name = GetItemNameByID(id) or ''
+			row.icon:SetTexture(GetItemIconByID(id))
+			row.text:SetText(quality and name .. ' ' .. CreateAtlasMarkup(quality.iconSmall, 16, 16) or name)
+		end
+
+		if entry.settings.excluded[id] then
+			row.text:SetTextColor(0.5, 0.5, 0.5)
+		else
+			row.text:SetTextColor(1, 1, 1)
+		end
+	end
+
+	local function CreateRow(index)
+		local row = CreateListRow(content, 236, 22)
+		row:SetPoint('TOPLEFT', (index - 1) % 3 * 240, -floor((index - 1) / 3) * 22)
+		row.icon:SetPoint('LEFT', 30, 0)
+		row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+		row.enable = Widgets:Checkbox(row, '', function()
+			return not entry.settings.excluded[row.usable.id]
+		end, function(value)
+			Private:SetExcluded(entry.settings, row.usable.ids, not value)
+			ShowRow(row)
+		end)
+		row.enable:SetPoint('LEFT', 2, 0)
+		row.enable:EnableMouse(false)
+
+		row:SetScript('OnClick', function() row.enable:Click() end)
+		row:SetScript('OnLeave', GameTooltip_Hide)
+		row:SetScript('OnEnter', function()
+			GameTooltip:SetOwner(row, 'ANCHOR_RIGHT')
+
+			if row.usable.name then
+				GameTooltip:SetSpellByID(row.usable.id)
+			else
+				GameTooltip:SetItemByID(row.usable.id)
+			end
+
+			GameTooltip:Show()
+		end)
+
+		return row
+	end
+
+	list:RegisterEvent('ITEM_DATA_LOAD_RESULT')
+	list:SetScript('OnEvent', function(_, _, itemID, success)
+		local row = itemRows[itemID]
+		if row and success and list:IsVisible() then
+			ShowRow(row)
+		end
+	end)
+
+	function list:Refresh()
+		list:SetShown(entry.def.enchant ~= nil)
+		if not entry.def.enchant then return end
+
+		wipe(itemRows)
+
+		local usable = GetUsable(entry.def, section)
+		for index, item in ipairs(usable) do
+			local row = rows[index] or CreateRow(index)
+			rows[index] = row
+
+			row.usable = item
+			row.enable:Refresh()
+			ShowRow(row)
+			row:Show()
+
+			if not item.name and not GetItemNameByID(item.id) then
+				itemRows[item.id] = row
+				RequestLoadItemDataByID(item.id)
+			end
+		end
+
+		for i = #usable + 1, #rows do
+			rows[i]:Hide()
+		end
+
+		content:SetHeight(ceil(#usable / 3) * 22)
+	end
+
+	Widgets:Add(page, list)
+	return list
 end
 
 local function CreateReminderPage()
@@ -619,6 +771,10 @@ local function CreateReminderPage()
 	end)
 	spells:SetPoint('TOPLEFT', customText, 'BOTTOMLEFT', 0, -10)
 
+	local usable = CreateUsableList(page)
+	usable:SetPoint('TOPLEFT', customText, 'BOTTOMLEFT', -12, -14)
+	usable:SetPoint('BOTTOMRIGHT', 0, 4)
+
 	local back = Widgets:Button(page, L["Back"], 80, function() SelectEntry(section) end)
 	back:SetPoint('TOPRIGHT', -4, -8)
 
@@ -679,7 +835,10 @@ StaticPopupDialogs.LUCKYMOKREMINDERS_LINK = {
 local function CreateWindow()
 	window = CreateFrame('Frame', 'LuckyMokRemindersConfig', UIParent, 'DefaultPanelTemplate')
 	window:Hide()
-	window:SetSize(640, 704)
+	-- High enough for the longest weapon list, the 51 entries of a Forever rogue
+	-- Blizzard's default UI is only 768 high and shrinks the window to fit
+	window:SetSize(780, 860)
+	FrameUtil.UpdateScaleForFit(window, 0, 20)
 	window:SetPoint('CENTER')
 	window:SetFrameStrata('HIGH')
 	window:SetToplevel(true)
