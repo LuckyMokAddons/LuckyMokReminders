@@ -12,6 +12,7 @@ local floor = math.floor
 local format = string.format
 local gmatch = string.gmatch
 local ipairs = ipairs
+local min = math.min
 local next = next
 local sort = table.sort
 local strlower = string.lower
@@ -48,7 +49,7 @@ local UISpecialFrames = UISpecialFrames
 
 -- Built on first open
 local window, settingsPage, profilesPage, sectionPage, reminderPage
-local navButtons, sectionRows = {}, {}
+local navButtons = {}
 
 -- What the window shows: a reminder, else the page of its section (PROFILES has its own), else the settings
 local section, entry
@@ -104,8 +105,7 @@ local function ParseSpells(text)
 	return spells
 end
 
--- Data reminders and custom ones, index is the position in the custom list
-local function GetEntries(name)
+local function GetPresets(name)
 	local db = Private:LoadSection(name)
 	local entries = {}
 
@@ -115,7 +115,13 @@ local function GetEntries(name)
 		end
 	end
 
-	for index, custom in ipairs(db.custom) do
+	return entries
+end
+
+-- Index is the position in the custom list
+local function GetCustom(name)
+	local entries = {}
+	for index, custom in ipairs(Private:LoadSection(name).custom) do
 		tinsert(entries, { def = { spells = custom.spells }, settings = custom, index = index })
 	end
 
@@ -511,22 +517,63 @@ local function CreateProfilesPage()
 	return page
 end
 
+local function CreateEntryRow(list, index)
+	local row = CreateListRow(list, 700, 28)
+	row:SetPoint('TOPLEFT', 0, -(index - 1) * 28)
+	row.icon:SetPoint('LEFT', 32, 0)
+
+	row.enable = Widgets:Checkbox(row, '', function()
+		return row.entry.settings.enabled
+	end, function(value)
+		row.entry.settings.enabled = value
+		Private:UpdateStyle()
+		RefreshConfig()
+	end)
+	row.enable:SetPoint('LEFT', 2, 0)
+
+	row:SetScript('OnClick', function(self) SelectEntry(section, self.entry) end)
+
+	return row
+end
+
+local function ShowEntries(list, entries)
+	list.rows = list.rows or {}
+
+	for index, item in ipairs(entries) do
+		local row = list.rows[index] or CreateEntryRow(list, index)
+		list.rows[index] = row
+
+		row.entry = item
+		row.enable:Refresh()
+		ShowEntryName(row.icon, row.text, item)
+		row:Show()
+	end
+
+	for i = #entries + 1, #list.rows do
+		list.rows[i]:Hide()
+	end
+
+	list:SetHeight(#entries * 28)
+end
+
 -- Every reminder of a section with its on and off switch, and the box for new custom ones
 local function CreateSectionPage()
 	local page = CreatePage()
 
 	local note = Widgets:Title(page, L["These reminders are shared by all classes."], 'GameFontHighlightSmall')
-	note:SetPoint('TOPLEFT', page.icon, 'BOTTOMLEFT', 0, -8)
+	note:SetPoint('LEFT', page.title, 'RIGHT', 8, 0)
 
-	local scroll, content = CreateScroll(page, 720)
-	scroll:SetPoint('TOPLEFT', 0, -66)
-	scroll:SetPoint('BOTTOMRIGHT', -20, 60)
+	local presets = Widgets:Group(page, L["Reminders"])
+	local list = CreateFrame('Frame', nil, presets)
+	list:SetWidth(700)
+	list.Refresh = function() ShowEntries(list, GetPresets(section)) end
+	Widgets:Add(presets, list)
 
 	local customTitle = Widgets:Title(page, L["New Custom Reminder"])
-	customTitle:SetPoint('BOTTOMLEFT', 4, 32)
+	customTitle:SetPoint('TOPLEFT', presets, 'BOTTOMLEFT', 12, -16)
 
 	local input = Widgets:InputBox(page, 300)
-	input:SetPoint('BOTTOMLEFT', 10, 6)
+	input:SetPoint('TOPLEFT', customTitle, 'BOTTOMLEFT', 6, -6)
 	Widgets:Tooltip(input, L["Spell IDs"], L["Spell IDs separated by commas, any of them counts. Use one reminder per buff."])
 	page.input = input
 
@@ -545,45 +592,26 @@ local function CreateSectionPage()
 	local add = Widgets:Button(page, L["Add"], 100, AddCustom)
 	add:SetPoint('LEFT', input, 'RIGHT', 10, 0)
 
-	local function CreateRow(index)
-		local row = CreateListRow(content, 720, 28)
-		row:SetPoint('TOPLEFT', 0, -(index - 1) * 28)
-		row.icon:SetPoint('LEFT', 32, 0)
+	-- Leaves room for the box, hidden without custom reminders
+	local custom = Widgets:Group(page, L["Custom"])
+	custom:SetPoint('TOPLEFT', presets, 'BOTTOMLEFT', 0, -80)
+	custom:SetPoint('TOPRIGHT', presets, 'BOTTOMRIGHT', 0, -80)
 
-		row.enable = Widgets:Checkbox(row, '', function()
-			return row.entry.settings.enabled
-		end, function(value)
-			row.entry.settings.enabled = value
-			Private:UpdateStyle()
-			RefreshConfig()
-		end)
-		row.enable:SetPoint('LEFT', 2, 0)
+	local scroll, content = CreateScroll(custom, 700)
+	scroll:SetWidth(700)
+	scroll.applies = function() return #Private:LoadSection(section).custom > 0 end
+	Widgets:Add(custom, scroll)
 
-		row:SetScript('OnClick', function(self) SelectEntry(section, self.entry) end)
-
-		return row
+	function scroll:Refresh()
+		ShowEntries(content, GetCustom(section))
+		-- A longer list scrolls, 164 is everything on the page besides the two lists
+		scroll:SetHeight(min(content:GetHeight(), page:GetHeight() - presets:GetHeight() - 164))
 	end
 
 	function page:Refresh()
 		ShowSectionName(page.icon, page.title, section)
 		note:SetShown(section == 'GENERAL')
-
-		local entries = GetEntries(section)
-		for index, item in ipairs(entries) do
-			local row = sectionRows[index] or CreateRow(index)
-			sectionRows[index] = row
-
-			row.entry = item
-			row.enable:Refresh()
-			ShowEntryName(row.icon, row.text, item)
-			row:Show()
-		end
-
-		for i = #entries + 1, #sectionRows do
-			sectionRows[i]:Hide()
-		end
-
-		content:SetHeight(#entries * 28)
+		Widgets:Refresh(page)
 	end
 
 	return page
