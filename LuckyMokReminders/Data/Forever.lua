@@ -133,7 +133,7 @@ Private.Reminders = {
 	},
 	-- Dampen Magic and Amplify Magic replace each other on a unit
 	{
-		key = 'dampenAmplify', class = 'MAGE', label = L["Magic"], icon = 604, group = 'ALL', groupDisabled = true, choices = true,
+		key = 'dampenAmplify', class = 'MAGE', label = L["Magic"], icon = 604, group = 'ALL', choices = true,
 		spells = { 604, 8450, 8451, 10173, 10174, 1008, 8455, 10169, 10170 },
 	},
 

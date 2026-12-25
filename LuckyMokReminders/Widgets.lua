@@ -2,6 +2,7 @@ local _, Private = ...
 
 local floor = math.floor
 local ipairs = ipairs
+local max = math.max
 local strtrim = strtrim
 local tinsert = table.insert
 local type = type
@@ -39,6 +40,65 @@ function Widgets:Panel(frame)
 	end
 
 	frame:SetTemplate()
+end
+
+-- A titled box like the inline groups of AceConfig, placed below the previous one on its page
+-- Shown widgets fill rows of three: applies hides one that does not fit, newRow starts a row early
+function Widgets:Group(parent, label)
+	local group = CreateFrame('Frame', nil, parent, 'BackdropTemplate')
+	group.widgets = {}
+
+	local title = Widgets:Title(group, label)
+	title:SetPoint('BOTTOMLEFT', group, 'TOPLEFT', 12, 4)
+
+	local previous = parent.widgets[#parent.widgets]
+	if previous then
+		group:SetPoint('TOPLEFT', previous, 'BOTTOMLEFT', 0, -26)
+		group:SetPoint('TOPRIGHT', previous, 'BOTTOMRIGHT', 0, -26)
+	else
+		group:SetPoint('TOPLEFT', 0, -62)
+		group:SetPoint('TOPRIGHT', 0, -62)
+	end
+
+	-- A backdrop one level down, checkbox backdrops share the level of the group itself
+	if Widgets.Skins then
+		group:CreateBackdrop()
+		group.backdrop.callbackBackdropColor = function() group.backdrop:SetBackdropColor(0, 0, 0, 0.25) end
+		group.backdrop:callbackBackdropColor()
+	else
+		group:SetBackdrop({
+			bgFile = [[Interface\Buttons\WHITE8X8]],
+			edgeFile = [[Interface\Tooltips\UI-Tooltip-Border]],
+			edgeSize = 16,
+			insets = { left = 3, right = 3, top = 3, bottom = 3 },
+		})
+		group:SetBackdropColor(0, 0, 0, 0.25)
+		group:SetBackdropBorderColor(0.4, 0.4, 0.4)
+	end
+
+	function group:Refresh()
+		local column, y, height = 0, -8, 0
+		for _, widget in ipairs(group.widgets) do
+			local shown = not widget.applies or (widget.applies() and true or false)
+			widget:SetShown(shown)
+
+			if shown then
+				if column == 3 or (widget.newRow and column > 0) then
+					column, y, height = 0, y - height - 6, 0
+				end
+
+				widget:SetPoint('TOPLEFT', 12 + column * 192 - (widget.indent or 0), y)
+				widget:Refresh()
+				column, height = column + 1, max(height, widget:GetHeight())
+			end
+		end
+
+		group:SetHeight(height - y + 8)
+		group:SetShown(column > 0)
+	end
+
+	Widgets:Add(parent, group)
+	return group
 end
 
 function Widgets:Tooltip(frame, title, text, owner)
@@ -79,6 +139,7 @@ end
 function Widgets:Checkbox(parent, label, get, set, tooltip)
 	local check = CreateFrame('CheckButton', nil, parent, 'UICheckButtonTemplate')
 	check:SetSize(26, 26)
+	check.indent = 4
 	check.Text:SetFontObject('GameFontHighlight')
 	check.Text:SetText(label)
 	check:SetHitRectInsets(0, -check.Text:GetStringWidth(), 0, 0)
@@ -96,14 +157,14 @@ end
 
 function Widgets:Slider(parent, label, minValue, maxValue, step, get, set, tooltip)
 	local frame = CreateFrame('Frame', nil, parent)
-	frame:SetSize(240, 46)
+	frame:SetSize(184, 40)
 
 	local title = Widgets:Title(frame, label)
 	title:SetPoint('TOPLEFT')
 
 	local slider = CreateFrame('Frame', nil, frame, 'MinimalSliderWithSteppersTemplate')
 	slider:SetPoint('TOPLEFT', title, 'BOTTOMLEFT', -4, -2)
-	slider:SetSize(210, 24)
+	slider:SetSize(164, 24)
 	slider:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, value)
 		value = floor(value / step + 0.5) * step
 		if value ~= get() then
@@ -144,7 +205,7 @@ end
 -- Options is a list or a function that returns one, without get the entries are plain buttons
 function Widgets:Dropdown(parent, label, options, width, get, set, tooltip)
 	local frame = CreateFrame('Frame', nil, parent)
-	frame:SetSize(width + 8, 50)
+	frame:SetSize(width + 8, 42)
 
 	local title = Widgets:Title(frame, label)
 	title:SetPoint('TOPLEFT')
@@ -193,7 +254,7 @@ end
 -- Commits on Enter and when it loses focus
 function Widgets:EditBox(parent, label, tooltip, width, get, set)
 	local frame = CreateFrame('Frame', nil, parent)
-	frame:SetSize(width + 12, 42)
+	frame:SetSize(width + 12, 38)
 
 	local title = Widgets:Title(frame, label)
 	title:SetPoint('TOPLEFT')
@@ -220,10 +281,12 @@ end
 
 function Widgets:ColorSwatch(parent, label, get, set)
 	local button = CreateFrame('Button', nil, parent)
-	button:SetSize(20, 20)
+	button:SetSize(26, 26)
+	button.indent = 4
 
 	local border = button:CreateTexture(nil, 'BACKGROUND')
-	border:SetAllPoints()
+	border:SetPoint('TOPLEFT', 4, -4)
+	border:SetPoint('BOTTOMRIGHT', -4, 4)
 	border:SetColorTexture(0.6, 0.6, 0.6)
 
 	if Widgets.Skins then
@@ -231,11 +294,11 @@ function Widgets:ColorSwatch(parent, label, get, set)
 	end
 
 	local swatch = button:CreateTexture(nil, 'ARTWORK')
-	swatch:SetPoint('TOPLEFT', 1, -1)
-	swatch:SetPoint('BOTTOMRIGHT', -1, 1)
+	swatch:SetPoint('TOPLEFT', 5, -5)
+	swatch:SetPoint('BOTTOMRIGHT', -5, 5)
 
 	local text = Widgets:Title(button, label, 'GameFontHighlight')
-	text:SetPoint('LEFT', button, 'RIGHT', 6, 0)
+	text:SetPoint('LEFT', button, 'RIGHT', -2, 0)
 
 	local function Apply(r, g, b)
 		set(r, g, b)

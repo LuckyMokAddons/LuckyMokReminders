@@ -8,7 +8,7 @@ Reminders for class buffs, food, flasks, weapon enchants, pets and healthstones.
 
 - **Only what you can use.** No reminders for spells you have not learned or poisons you do not carry.
 - **Fix it with a click.** Small icons next to a reminder show the food, flasks, oils, poisons or spells you have for it. Click one to use it (out of combat).
-- **See who is missing your buff.** A second icon counts the group members without it.
+- **See who is missing your buff.** An optional second icon counts the group members in range without it.
 - **Right place, right time.** Pick world, dungeons, raids or PvP for each reminder, only in a group or only in combat.
 - **Add your own.** Custom reminders for any buff by spell ID.
 - **Make it fit your UI.** Change position, size, spacing, growth direction and text. The settings window has an ElvUI skin.
@@ -40,7 +40,7 @@ Every class gets Food, Flask, weapon enchants, Find Herbs and Find Minerals, plu
 | **Warlock** | Pet, Healthstone, Soulstone | Armor, Soul Link, Pet, Healthstone, Soulstone |
 | **Warrior** | Battle Shout*, Stance | Battle Shout |
 
-\* Has a group count.
+\* Has a group count, off by default.
 
 ## Defaults
 
@@ -49,10 +49,10 @@ You can change all of these in the settings.
 | Default | Reminders |
 | --- | --- |
 | **Raids only** | Food, Flask, Augment Rune, weapon oils and stones |
-| **Dungeons and raids** | Soulstone (in a group), Paladin Rites, Healthstone on Retail |
+| **Dungeons and raids** | Soulstone (in a group, on Retail only for healers), Paladin Rites, Healthstone on Retail |
 | **In combat only** | Battle Shout on WoW: Forever |
 | **Off on Retail** | Paladin Aura, Stance, Augment Rune |
-| **Off on WoW: Forever** | Righteous Fury, Shadow Protection, Shadowguard, weapon enchants for hunters, group count for Dampen or Amplify Magic |
+| **Off on WoW: Forever** | Righteous Fury, Shadow Protection, Shadowguard, weapon enchants for hunters |
 
 Everything else shows everywhere.
 
@@ -62,10 +62,10 @@ Everything else shows everywhere.
 - **Weapon enchants:** oils, stones, imbues, rites and WoW: Forever poisons are set up per class under Main Hand and Off Hand.
 - **Alts:** all your characters share the Default profile until you pick another one, and you can set up every class from any of them.
 - **Short names:** long spell names show a short text under the icon, like Stamina for Power Word: Fortitude. Change it under Custom Text.
-- **Similar buffs:** if another buff should count too, add its spell ID under Also Counts, for example Camp Benefits (1229741) for Arcane Intellect on WoW: Forever.
+- **Similar buffs:** if another buff should count too, add its spell ID under Additional IDs for this reminder, for example Camp Benefits (1229741) for Arcane Intellect on WoW: Forever.
 - **Quiet moments:** the icons can hide in combat, while resting or on flight paths.
 - **Mythic+:** addons cannot read most buffs there. The reminders still show, but only group buffs, rogue poisons and weapon enchants can be clicked.
-- **Raids:** members who are far away can count as missing.
+- **Group count:** only members in casting range count. Battle Shout has no casting range, it counts everyone within 100 yards, or everyone on the same map in instances.
 - **WoW: Forever:** group counts are hidden in combat, Healthstone waits for a Soul Shard, and Find Herbs and Find Minerals stay hidden while any tracking spell is active.
 
 ## About

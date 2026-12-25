@@ -128,11 +128,15 @@ function Private:LoadSection(section)
 			end
 
 			if def.group and settings.group == nil then
-				settings.group = not def.groupDisabled
+				settings.group = false
 			end
 
 			if def.target and settings.anyone == nil then
 				settings.anyone = false
+			end
+
+			if def.target and settings.healer == nil then
+				settings.healer = def.target == 'HEALER'
 			end
 
 			if def.choices and settings.choices == nil then

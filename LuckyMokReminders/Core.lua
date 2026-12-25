@@ -1,7 +1,6 @@
 local _, Private = ...
 
 local ipairs = ipairs
-local strmatch = string.match
 local tinsert = table.insert
 local tremove = table.remove
 local wipe = table.wipe
@@ -14,30 +13,19 @@ local IsResting = IsResting
 local UnitGUID = UnitGUID
 local UnitIsDeadOrGhost = UnitIsDeadOrGhost
 local UnitOnTaxi = UnitOnTaxi
-local issecretvalue = issecretvalue
 
 local objects = Private.Objects
 local baseObjects = Private.BaseObjects
 local customObjects = Private.CustomObjects
 local holder = Private.Holder
 
-local refreshPending, groupPending, watchingGroup = false, false, false
+local refreshPending, groupPending = false, false
 
 local events = CreateFrame('Frame')
 
-local function SetGroupWatch(watch)
-	if watchingGroup == watch then return end
-	watchingGroup = watch
-
-	if watch then
-		events:RegisterEvent('UNIT_AURA')
-		events:RegisterEvent('UNIT_CONNECTION')
-		events:RegisterEvent('UNIT_FLAGS')
-	else
-		events:UnregisterEvent('UNIT_AURA')
-		events:UnregisterEvent('UNIT_CONNECTION')
-		events:UnregisterEvent('UNIT_FLAGS')
-	end
+local function RefreshGroup()
+	groupPending = false
+	Private:Refresh()
 end
 
 function Private:Refresh()
@@ -60,7 +48,7 @@ function Private:Refresh()
 
 			if wanted and not Private:HasSecretAuras(object) then
 				wantsGroup = true
-				missing = Private:CountMissing(object.def, settings.extra)
+				missing = Private:CountMissing(object)
 			end
 
 			if object.missing ~= missing then
@@ -91,7 +79,11 @@ function Private:Refresh()
 		end
 	end
 
-	SetGroupWatch(wantsGroup)
+	-- No event fires when a member gets into spell range, so the group is checked every second
+	if wantsGroup and not groupPending then
+		groupPending = true
+		C_Timer_After(1, RefreshGroup)
+	end
 
 	if changed then
 		Private:Layout()
@@ -105,12 +97,6 @@ function Private:ScheduleRefresh()
 	refreshPending = true
 
 	C_Timer_After(0.1, Private.Refresh)
-end
-
--- Own timer, so the slow group recount never holds back a regular refresh
-local function RefreshGroup()
-	groupPending = false
-	Private:Refresh()
 end
 
 -- Custom pool objects are reused, a new spell list only swaps the candidate filter
@@ -209,14 +195,8 @@ local function BuildObjects()
 end
 
 events:RegisterEvent('PLAYER_LOGIN')
-events:SetScript('OnEvent', function(_, event, arg1, _, spellID)
-	if event == 'UNIT_AURA' or event == 'UNIT_CONNECTION' or event == 'UNIT_FLAGS' then
-		-- UNIT_AURA hides its unit in combat, any change recounts then
-		if not groupPending and (issecretvalue(arg1) or arg1 == 'player' or strmatch(arg1, '^party%d') or strmatch(arg1, '^raid%d')) then
-			groupPending = true
-			C_Timer_After(1, RefreshGroup)
-		end
-	elseif event == 'UNIT_PET' or event == 'UNIT_HEALTH' then
+events:SetScript('OnEvent', function(_, event, _, _, spellID)
+	if event == 'UNIT_PET' or event == 'UNIT_HEALTH' then
 		Private:UpdatePet()
 	elseif event == 'SPELL_UPDATE_COOLDOWN' then
 		Private:UpdateCooldown()

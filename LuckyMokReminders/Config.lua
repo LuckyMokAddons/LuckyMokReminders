@@ -70,12 +70,13 @@ local OutlineOptions = {
 }
 
 local ShowOptions = {
-	{ key = 'world', text = L["World"], x = 0, y = -18 },
-	{ key = 'dungeon', text = L["Dungeon"], tooltip = Private.DungeonTooltip, x = 145, y = -18 },
-	{ key = 'raid', text = L["Raid"], x = 290, y = -18 },
-	{ key = 'pvp', text = L["PvP"], tooltip = L["Arenas and battlegrounds."], x = 435, y = -18 },
-	{ key = 'group', text = L["Only in a Group"], x = 0, y = -44 },
-	{ key = 'combat', text = L["Only in Combat"], x = 290, y = -44 },
+	{ key = 'world', text = L["World"] },
+	{ key = 'dungeon', text = L["Dungeon"], tooltip = Private.DungeonTooltip },
+	{ key = 'raid', text = L["Raid"] },
+	{ key = 'pvp', text = L["PvP"], tooltip = L["Arenas and battlegrounds."] },
+	{ key = 'group', text = L["Only in a Group"] },
+	-- A buff for one group member never shows in combat
+	{ key = 'combat', text = L["Only in Combat"], applies = function() return not entry.def.target end },
 }
 
 -- Spell IDs from a comma separated list, unknown ones are reported and dropped
@@ -302,57 +303,37 @@ local function CreateSettingsPage()
 	local function Get(key) return function() return Private.db[key] end end
 	local function Set(key) return function(value) Private.db[key] = value Private:UpdateStyle() end end
 
-	local enable = Widgets:Checkbox(page, L["Enable"], Get('enabled'), Set('enabled'))
-	enable:SetPoint('TOPLEFT', 0, -48)
+	local general = Widgets:Group(page, L["General"])
+	Widgets:Checkbox(general, L["Enable"], Get('enabled'), Set('enabled'))
+	Widgets:Checkbox(general, L["Minimap Icon"], function() return not Private.db.minimap.hide end, function(value) SetMinimapHidden(not value) end)
 
-	local hideCombat = Widgets:Checkbox(page, L["Hide in Combat"], Get('hideCombat'), Set('hideCombat'))
-	hideCombat:SetPoint('TOPLEFT', 0, -80)
+	local visibility = Widgets:Group(page, L["Visibility"])
+	Widgets:Checkbox(visibility, L["Hide in Combat"], Get('hideCombat'), Set('hideCombat'))
+	Widgets:Checkbox(visibility, L["Hide While Resting"], Get('hideResting'), Set('hideResting'), L["In cities and inns."])
+	Widgets:Checkbox(visibility, L["Hide on Flight Paths"], Get('hideTaxi'), Set('hideTaxi'))
 
-	local hideResting = Widgets:Checkbox(page, L["Hide While Resting"], Get('hideResting'), Set('hideResting'), L["In cities and inns."])
-	hideResting:SetPoint('TOPLEFT', 0, -112)
+	local icons = Widgets:Group(page, L["Icons"])
+	Widgets:Slider(icons, L["Icon Size"], 16, 80, 1, Get('iconSize'), Set('iconSize'))
+	Widgets:Slider(icons, L["Choice Icon Size"], 12, 60, 1, Get('choiceSize'), Set('choiceSize'), L["Size of the small icons next to a reminder that show what you can use for it."])
+	Widgets:Slider(icons, L["Spacing"], 0, 30, 1, Get('spacing'), Set('spacing'), L["Space between two reminders."])
+	Widgets:Dropdown(icons, L["Growth Direction"], GrowthOptions, 160, Get('growth'), Set('growth'), L["The side the next icon appears on. A centered row stays in the middle of its position."])
 
-	local hideTaxi = Widgets:Checkbox(page, L["Hide on Flight Paths"], Get('hideTaxi'), Set('hideTaxi'))
-	hideTaxi:SetPoint('TOPLEFT', 0, -144)
-
-	local minimapIcon = Widgets:Checkbox(page, L["Minimap Icon"], function() return not Private.db.minimap.hide end, function(value) SetMinimapHidden(not value) end)
-	minimapIcon:SetPoint('TOPLEFT', 0, -176)
-
-	local growth = Widgets:Dropdown(page, L["Growth Direction"], GrowthOptions, 160, Get('growth'), Set('growth'), L["The side the next icon appears on. A centered row stays in the middle of its position."])
-	growth:SetPoint('TOPLEFT', 4, -220)
-
-	local iconSize = Widgets:Slider(page, L["Icon Size"], 16, 80, 1, Get('iconSize'), Set('iconSize'))
-	iconSize:SetPoint('TOPLEFT', 4, -284)
-
-	local spacing = Widgets:Slider(page, L["Spacing"], 0, 30, 1, Get('spacing'), Set('spacing'), L["Space between two reminders."])
-	spacing:SetPoint('TOPLEFT', 4, -348)
-
-	local choiceSize = Widgets:Slider(page, L["Choice Icon Size"], 12, 60, 1, Get('choiceSize'), Set('choiceSize'), L["Size of the small icons next to a reminder that show what you can use for it."])
-	choiceSize:SetPoint('TOPLEFT', 4, -412)
-
-	local showText = Widgets:Checkbox(page, L["Show Text"], Get('showText'), Set('showText'), L["Shows the name or custom text next to each icon."])
-	showText:SetPoint('TOPLEFT', 310, -48)
-
-	local position = Widgets:Dropdown(page, L["Text Position"], TextPositionOptions, 160, Get('textPosition'), Set('textPosition'), L["The choice icons move to a side without text."])
-	position:SetPoint('TOPLEFT', 314, -92)
-
-	local outline = Widgets:Dropdown(page, L["Font Outline"], OutlineOptions, 160, Get('textOutline'), Set('textOutline'), L["The Slug options draw sharper edges."])
-	outline:SetPoint('TOPLEFT', 314, -156)
-
-	local size = Widgets:Slider(page, L["Font Size"], 6, 32, 1, Get('textSize'), Set('textSize'))
-	size:SetPoint('TOPLEFT', 314, -220)
-
-	local width = Widgets:Slider(page, L["Text Width"], 20, 200, 1, Get('textWidth'), Set('textWidth'), L["Longer text is cut off. More width can also move the icons further apart."])
-	width:SetPoint('TOPLEFT', 314, -284)
-
-	local color = Widgets:ColorSwatch(page, L["Text Color"], Get('textColor'), function(r, g, b)
+	local text = Widgets:Group(page, L["Text"])
+	Widgets:Checkbox(text, L["Show Text"], Get('showText'), Set('showText'), L["Shows the name or custom text next to each icon."])
+	Widgets:ColorSwatch(text, L["Text Color"], Get('textColor'), function(r, g, b)
 		local textColor = Private.db.textColor
 		textColor.r, textColor.g, textColor.b = r, g, b
 		Private:UpdateStyle()
 	end)
-	color:SetPoint('TOPLEFT', 316, -352)
 
-	local countOutline = Widgets:Dropdown(page, L["Count Outline"], OutlineOptions, 160, Get('countOutline'), Set('countOutline'), L["Outline of the numbers on the group count and choice icons."])
-	countOutline:SetPoint('TOPLEFT', 314, -412)
+	local position = Widgets:Dropdown(text, L["Text Position"], TextPositionOptions, 160, Get('textPosition'), Set('textPosition'), L["The choice icons move to a side without text."])
+	position.newRow = true
+	Widgets:Slider(text, L["Text Width"], 20, 200, 1, Get('textWidth'), Set('textWidth'), L["Longer text is cut off. More width can also move the icons further apart."])
+
+	local font = Widgets:Group(page, L["Font"])
+	Widgets:Slider(font, L["Font Size"], 6, 32, 1, Get('textSize'), Set('textSize'))
+	Widgets:Dropdown(font, L["Font Outline"], OutlineOptions, 160, Get('textOutline'), Set('textOutline'), L["The Slug options draw sharper edges."])
+	Widgets:Dropdown(font, L["Count Outline"], OutlineOptions, 160, Get('countOutline'), Set('countOutline'), L["Outline of the numbers on the group count and choice icons."])
 
 	function page:Refresh()
 		ShowSectionName(page.icon, page.title)
@@ -389,15 +370,16 @@ local function CreateProfilesPage()
 
 	local function GetOthers() return GetProfiles(true) end
 
-	local current = Widgets:Dropdown(page, L["Current Profile"], GetProfiles, 160, function() return Private.profile end, function(name)
+	local general = Widgets:Group(page, L["General"])
+	Widgets:Dropdown(general, L["Current Profile"], GetProfiles, 160, function() return Private.profile end, function(name)
 		Private:SetProfile(name)
 	end, L["Every character remembers its own profile. New ones start with Default."])
-	current:SetPoint('TOPLEFT', 4, -48)
 
-	local newTitle = Widgets:Title(page, L["New Profile"])
-	newTitle:SetPoint('TOPLEFT', 314, -48)
+	-- In the second and third column, next to the current profile
+	local newTitle = Widgets:Title(general, L["New Profile"])
+	newTitle:SetPoint('TOPLEFT', 204, -8)
 
-	local input = Widgets:InputBox(page, 130)
+	local input = Widgets:InputBox(general, 178)
 	input:SetPoint('TOPLEFT', newTitle, 'BOTTOMLEFT', 6, -6)
 	input:SetMaxLetters(50)
 	Widgets:Tooltip(input, L["New Profile"], L["Creates a profile with the default settings and switches to it."])
@@ -412,35 +394,34 @@ local function CreateProfilesPage()
 
 	input:SetScript('OnEnterPressed', AddProfile)
 
-	local add = Widgets:Button(page, L["Add"], 100, AddProfile)
+	local add = Widgets:Button(general, L["Add"], 100, AddProfile)
 	add:SetPoint('LEFT', input, 'RIGHT', 8, 0)
 
-	local copy = Widgets:Dropdown(page, L["Copy From"], GetOthers, 160, nil, function(name)
+	local copy = Widgets:Dropdown(general, L["Copy From"], GetOthers, 160, nil, function(name)
 		Confirm(format(L["Replace every setting of %s with those of %s?"], Private.profile, name), function() Private:CopyProfile(name) end)
 	end, L["Replaces the settings of the current profile with those of another one."])
-	copy:SetPoint('TOPLEFT', 4, -108)
+	copy.newRow = true
 	copy.dropdown:SetDefaultText(L["Choose a Profile"])
 
-	local delete = Widgets:Dropdown(page, L["Delete"], GetOthers, 160, nil, function(name)
+	local delete = Widgets:Dropdown(general, L["Delete"], GetOthers, 160, nil, function(name)
 		Confirm(format(L["Delete the profile %s?"], name), function()
 			Private:DeleteProfile(name)
 			RefreshConfig()
 		end)
 	end, L["Characters that use the deleted profile go back to Default."])
-	delete:SetPoint('TOPLEFT', 314, -108)
 	delete.dropdown:SetDefaultText(L["Choose a Profile"])
 
-	local reset = Widgets:Button(page, L["Restore Defaults"], 200, function()
+	local reset = Widgets:Button(general, L["Restore Defaults"], 180, function()
 		Confirm(format(L["Reset every setting of %s?"], Private.profile), function() Private:ResetProfile() end)
 	end)
-	reset:SetPoint('TOPLEFT', 4, -168)
-
-	local stringTitle = Widgets:Title(page, L["Profile String"])
-	stringTitle:SetPoint('TOPLEFT', 4, -206)
+	reset:SetPoint('LEFT', delete.dropdown, 'RIGHT', 32, 0)
 
 	local panel = CreateFrame('Frame', nil, page, not Widgets.Skins and 'InsetFrameTemplate' or nil)
-	panel:SetPoint('TOPLEFT', 0, -224)
+	panel:SetPoint('TOPLEFT', general, 'BOTTOMLEFT', 0, -26)
 	panel:SetPoint('BOTTOMRIGHT', 0, 34)
+
+	local stringTitle = Widgets:Title(page, L["Profile String"])
+	stringTitle:SetPoint('BOTTOMLEFT', panel, 'TOPLEFT', 12, 4)
 
 	-- ElvUI's color updates call the key
 	if Widgets.Skins then
@@ -565,39 +546,13 @@ local function CreateSectionPage()
 	return page
 end
 
-local function CreateShowIn(page)
-	local block = CreateFrame('Frame', nil, page)
-	block:SetSize(600, 72)
-
-	local title = Widgets:Title(block, L["Show In"])
-	title:SetPoint('TOPLEFT', 4, 0)
-
-	local checks = {}
-	for _, option in ipairs(ShowOptions) do
-		local check = Widgets:Checkbox(block, option.text, function()
-			return entry.settings.show[option.key]
-		end, function(value)
-			entry.settings.show[option.key] = value
-			Private:UpdateStyle()
-		end, option.tooltip)
-		check:SetPoint('TOPLEFT', option.x, option.y)
-		checks[option.key] = check
-	end
-
-	-- A buff for one group member never shows in combat
-	function block:Refresh()
-		Widgets:Refresh(block)
-		checks.combat:SetShown(not entry.def.target)
-	end
-
-	Widgets:Add(page, block)
-end
-
 local function CreateReminderPage()
 	local page = CreatePage()
 
 	local subtitle = Widgets:Title(page, '', 'GameFontHighlightSmall')
-	subtitle:SetPoint('TOPLEFT', page.icon, 'BOTTOMLEFT', 0, -6)
+	subtitle:SetPoint('BOTTOMLEFT', page.icon, 'BOTTOMRIGHT', 8, 1)
+	page.title:ClearAllPoints()
+	page.title:SetPoint('TOPLEFT', page.icon, 'TOPRIGHT', 8, -1)
 
 	local function Get(key) return function() return entry.settings[key] end end
 	local function Set(key)
@@ -609,32 +564,45 @@ local function CreateReminderPage()
 		end
 	end
 
-	Widgets:Checkbox(page, L["Enable"], Get('enabled'), Set('enabled'))
-	CreateShowIn(page)
+	local general = Widgets:Group(page, L["General"])
+	Widgets:Checkbox(general, L["Enable"], Get('enabled'), Set('enabled'))
+	Widgets:Checkbox(general, L["Click to Use"], Get('click'), Set('click'), L["Out of combat, clicking the reminder casts its spell or uses its item."])
 
-	Widgets:Checkbox(page, L["Click to Use"], Get('click'), Set('click'), L["Out of combat, clicking the reminder casts its spell or uses its item."])
-
-	-- Applies picks the widgets a reminder has, no function means every reminder
-	local choices = Widgets:Checkbox(page, L["Show Choices"], Get('choices'), Set('choices'), L["Out of combat, smaller icons next to the reminder show everything you can use for it. Click one to use it."])
+	local choices = Widgets:Checkbox(general, L["Show Choices"], Get('choices'), Set('choices'), L["Out of combat, smaller icons next to the reminder show everything you can use for it. Click one to use it."])
 	choices.applies = function() return entry.def.choices end
 
-	local group = Widgets:Checkbox(page, L["Group Count"], Get('group'), Set('group'), L["A second icon shows how many group members are missing the buff. In combat it stays hidden for buffs addons cannot read there."])
-	group.applies = function() return entry.def.group end
+	local count = Widgets:Checkbox(general, L["Group Count"], Get('group'), Set('group'), L["A second icon shows how many group members in range are missing the buff. In combat it stays hidden for buffs addons cannot read there."])
+	count.applies = function() return entry.def.group end
 
-	local anyone = Widgets:Checkbox(page, L["Count Other Warlocks"], Get('anyone'), Set('anyone'), L["The Soulstone of any warlock hides the reminder, not only your own."])
+	local healer = Widgets:Checkbox(general, L["Only for Healers"], Get('healer'), Set('healer'), L["Reminds you as long as no healer in your group has a Soulstone. Stays hidden without a healer."])
+	healer.applies = function() return entry.def.target end
+
+	local anyone = Widgets:Checkbox(general, L["Count Other Warlocks"], Get('anyone'), Set('anyone'), L["The Soulstone of any warlock hides the reminder, not only your own."])
 	anyone.applies = function() return entry.def.target end
 
-	Widgets:EditBox(page, L["Custom Text"], L["Shown with the icon. Leave it empty for the default."], 300, function()
+	local showIn = Widgets:Group(page, L["Show In"])
+	for _, option in ipairs(ShowOptions) do
+		local check = Widgets:Checkbox(showIn, option.text, function()
+			return entry.settings.show[option.key]
+		end, function(value)
+			entry.settings.show[option.key] = value
+			Private:UpdateStyle()
+		end, option.tooltip)
+		check.applies = option.applies
+	end
+
+	local customText = Widgets:EditBox(page, L["Custom Text"], L["Shown with the icon. Leave it empty for the default."], 300, function()
 		return entry.settings.text ~= '' and entry.settings.text or entry.def.text or ''
 	end, Set('text'))
+	customText:SetPoint('TOPLEFT', showIn, 'BOTTOMLEFT', 12, -16)
 
-	local extra = Widgets:EditBox(page, L["Also Counts"], L["Spell IDs separated by commas that count as the buff too."], 300, function()
+	local extra = Widgets:EditBox(page, L["Additional IDs for this reminder"], L["Spell IDs separated by commas that count as the buff too."], 300, function()
 		return concat(entry.settings.extra or {}, ', ')
 	end, function(text)
 		Private:SetExtraSpells(entry.settings, ParseSpells(text))
 		RefreshConfig()
 	end)
-	extra.applies = function() return entry.def.spells and not entry.def.target and not entry.index end
+	extra:SetPoint('TOPLEFT', customText, 'BOTTOMLEFT', 0, -10)
 
 	-- An empty list or only unknown IDs keep the old ones
 	local spells = Widgets:EditBox(page, L["Spell IDs"], L["Spell IDs separated by commas, any of them counts. Use one reminder per buff."], 300, function()
@@ -649,7 +617,7 @@ local function CreateReminderPage()
 
 		RefreshConfig()
 	end)
-	spells.applies = function() return entry.index end
+	spells:SetPoint('TOPLEFT', customText, 'BOTTOMLEFT', 0, -10)
 
 	local back = Widgets:Button(page, L["Back"], 80, function() SelectEntry(section) end)
 	back:SetPoint('TOPRIGHT', -4, -8)
@@ -666,18 +634,10 @@ local function CreateReminderPage()
 		ShowEntryName(page.icon, page.title, entry)
 		subtitle:SetText(section == 'GENERAL' and L["Shared Reminders"] or LOCALIZED_CLASS_NAMES_MALE[section])
 		delete:SetShown(entry.index ~= nil)
+		spells:SetShown(entry.index ~= nil)
+		extra:SetShown(entry.def.spells ~= nil and not entry.def.target and not entry.index)
 
-		local y = -66
-		for _, widget in ipairs(page.widgets) do
-			local shown = not widget.applies or (widget.applies() and true or false)
-			widget:SetShown(shown)
-
-			if shown then
-				widget:Refresh()
-				widget:SetPoint('TOPLEFT', widget.box and 4 or 0, y)
-				y = y - widget:GetHeight() - 6
-			end
-		end
+		Widgets:Refresh(page)
 	end
 
 	return page
@@ -753,7 +713,9 @@ local function CreateWindow()
 	footer:SetPoint('BOTTOMRIGHT', -12, 12)
 	footer:SetHeight(Widgets.Skins and 34 or 22)
 
-	local reset = Widgets:Button(footer, L["Reset Position"], 160, function() Private:ResetPosition() end)
+	local reset = Widgets:Button(footer, L["Reset Position"], 160, function()
+		Confirm(L["Reset the position of the reminders?"], function() Private:ResetPosition() end)
+	end)
 	reset:SetPoint('CENTER')
 
 	-- SetUnlocked keeps the label in sync, the slash command toggles it too
@@ -764,9 +726,7 @@ local function CreateWindow()
 	local discord = Widgets:Button(footer, 'Discord', 120, function() StaticPopup_Show('LUCKYMOKREMINDERS_LINK', nil, nil, 'https://discord.luckyone.dev') end)
 	discord:SetPoint('LEFT', reset, 'RIGHT', 8, 0)
 
-	-- Solid, ElvUI reads this in place of its backdrop fade alpha
 	if Widgets.Skins then
-		window.customBackdropAlpha = 1
 		Widgets.Skins:HandleFrame(window)
 		Widgets:Panel(footer)
 	end

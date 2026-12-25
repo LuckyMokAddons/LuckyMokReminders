@@ -22,12 +22,16 @@ local IsInGroup = IsInGroup
 local IsInInstance = IsInInstance
 local IsInRaid = IsInRaid
 local IsMounted = IsMounted
+local IsSpellInRange = C_Spell.IsSpellInRange
 local IsSpellKnown = C_SpellBook.IsSpellKnown
 local ShouldAurasBeSecret = C_Secrets.ShouldAurasBeSecret
 local ShouldSpellAuraBeSecret = C_Secrets.ShouldSpellAuraBeSecret
+local SpellHasRange = C_Spell.SpellHasRange
 local UnitClass = UnitClass
+local UnitDistanceSquared = UnitDistanceSquared
 local UnitExists = UnitExists
 local UnitGUID = UnitGUID
+local UnitGroupRolesAssigned = UnitGroupRolesAssigned
 local UnitIsConnected = UnitIsConnected
 local UnitIsDead = UnitIsDead
 local UnitIsDeadOrGhost = UnitIsDeadOrGhost
@@ -144,9 +148,38 @@ local function HasTargetAura(unit, object)
 	return true
 end
 
+local function IsHealer(unit)
+	local role = UnitGroupRolesAssigned(unit)
+	return not issecretvalue(role) and role == 'HEALER'
+end
+
+-- The first living healer, a dead one still keeps the reminder up
+local function GetHealer()
+	local units, total = GetGroupUnits()
+	local dead
+
+	for i = 1, total do
+		local unit = units[i]
+		if unit and UnitIsConnected(unit) and IsHealer(unit) then
+			if not UnitIsDeadOrGhost(unit) then
+				return unit
+			end
+
+			dead = dead or unit
+		end
+	end
+
+	return dead
+end
+
 -- True while nobody in the group has a buff that goes on one member (Soulstone) and it is ready
+-- With the healer setting only healers count, a group without one needs nothing
 function Private:NeedsTarget(object)
 	if Private.inCombat then return false end
+
+	local healer = object.settings.healer
+	object.healer = healer and GetHealer()
+	if healer and not object.healer then return false end
 
 	-- Between Mythic+ pulls the buff is secret, its last known end stands in for it
 	local def = object.def
@@ -154,12 +187,12 @@ function Private:NeedsTarget(object)
 		return def.duration ~= nil and not object.onCooldown and not (object.expires and GetTime() < object.expires)
 	end
 
-	if HasTargetAura('player', object) then return false end
+	if not healer and HasTargetAura('player', object) then return false end
 
 	local units, total = GetGroupUnits()
 	for i = 1, total do
 		local unit = units[i]
-		if unit and UnitExists(unit) and HasTargetAura(unit, object) then
+		if unit and UnitExists(unit) and (not healer or IsHealer(unit)) and HasTargetAura(unit, object) then
 			return false
 		end
 	end
@@ -176,11 +209,28 @@ function Private:NeedsTarget(object)
 	return not object.onCooldown
 end
 
+-- Battle Shout has no range, only a 100 yard radius
+-- Instances report no distance, there the map has to do
+local function IsInRange(unit, spell)
+	if SpellHasRange(spell) then
+		return IsSpellInRange(spell, unit)
+	end
+
+	local distance, checked = UnitDistanceSquared(unit)
+	if checked then
+		return distance <= 10000
+	end
+
+	local unitMap, playerMap = GetBestMapForUnit(unit), GetBestMapForUnit('player')
+	return not (unitMap and playerMap and unitMap ~= playerMap)
+end
+
 -- Only called while HasSecretAuras is false
-function Private:CountMissing(def, extra)
+function Private:CountMissing(object)
+	local def, extra = object.def, object.settings.extra
+	local spell = GetSpellName(object.parent.candidates[1])
 	local units, total = GetGroupUnits()
 	local manaOnly = def.group == 'MANA'
-	local playerMap = GetBestMapForUnit('player')
 	local missing = 0
 
 	for i = 1, total do
@@ -190,9 +240,7 @@ function Private:CountMissing(def, extra)
 			local _, unitClass = UnitClass(unit)
 
 			if not issecretvalue(guid) and guid ~= Private.playerGUID and not issecretvalue(unitClass) and (not manaOnly or Private.ManaClasses[unitClass]) then
-				-- Members on another map report no auras, skip them when both maps are known
-				local unitMap = GetBestMapForUnit(unit)
-				if not (unitMap and playerMap and unitMap ~= playerMap) and not Private:HasAura(unit, def.spells) and not Private:HasAura(unit, extra) then
+				if IsInRange(unit, spell) and not Private:HasAura(unit, def.spells) and not Private:HasAura(unit, extra) then
 					missing = missing + 1
 				end
 			end

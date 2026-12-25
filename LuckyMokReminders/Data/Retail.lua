@@ -135,8 +135,9 @@ Private.Reminders = {
 		items = { 5512, 224464 },
 	},
 	-- Duration is how long a cast counts in Mythic+, where the buff itself stays secret
+	-- HEALER as the target only turns Only for Healers on by default
 	{
-		key = 'soulstone', class = 'WARLOCK', name = 20707, icon = 20707, load = 'INSTANCE_GROUP', target = true, cooldown = 20707, duration = 900,
+		key = 'soulstone', class = 'WARLOCK', name = 20707, icon = 20707, load = 'INSTANCE_GROUP', target = 'HEALER', cooldown = 20707, duration = 900,
 		spells = { 20707 },
 	},
 

@@ -94,18 +94,19 @@ local function GetAction(object)
 		return
 	end
 
-	-- Goes on a friendly group target, else on the player, a stone has to be made before it can be used
+	-- Goes on a friendly group target, else on the healer or the player, a stone has to be made before it can be used
 	if def.target then
+		local units = '[@target,raid,nodead][@' .. (object.healer and object.healer .. ',nodead' or 'player') .. '] '
 		local itemID = def.use and Private:GetOwnedItem(def.use)
 		if itemID then
-			return 'macro', '/use [@target,raid,nodead][@player] item:' .. itemID
+			return 'macro', '/use ' .. units .. 'item:' .. itemID
 		end
 
 		local name = GetSpell(object)
 		if name and def.use then
 			return 'spell', name
 		elseif name then
-			return 'macro', '/cast [@target,raid,nodead][@player] ' .. name
+			return 'macro', '/cast ' .. units .. name
 		end
 
 		return
