@@ -2,7 +2,7 @@
 
 **Forgot a buff? An icon tells you. Nothing missing? Your screen stays empty.**
 
-Reminders for class buffs, food, flasks, weapon enchants, pets and healthstones. For Retail and WoW: Forever, in English and German.
+Reminders for class buffs, food, flasks, weapon enchants, pets and healthstones.
 
 ## Features
 
