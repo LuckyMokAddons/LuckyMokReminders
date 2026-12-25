@@ -3,7 +3,10 @@ local print = print
 local setmetatable = setmetatable
 local type = type
 
+local GetRealmName = GetRealmName
+local RegionalUniqueNamesEnabled = RegionalUniqueNamesEnabled
 local UnitClass = UnitClass
+local UnitNameUnmodified = UnitNameUnmodified
 
 local _, Private = ...
 
@@ -24,7 +27,7 @@ Private.Objects = {}
 Private.BaseObjects = {}
 Private.CustomObjects = {}
 
--- Account wide display settings, reminders are stored in classes, one table per class and a GENERAL one
+-- Display settings of a profile, reminders are stored in classes, one table per class and a GENERAL one
 Private.Defaults = {
 	enabled = true,
 	point = 'CENTER',
@@ -147,6 +150,12 @@ function Private:LoadSection(section)
 	return db
 end
 
+-- Settings of a data reminder for the own class
+function Private:GetSettings(def)
+	local db = Private:IsInSection(def, class) and Private.classDB or Private.generalDB
+	return db.reminders[def.key]
+end
+
 -- General reminders were saved per class before, the first class to log in hands its settings over
 local function CreateGeneral(classes)
 	local source = classes[class] or classes[next(classes)]
@@ -176,12 +185,14 @@ local function RemoveOldGeneral(classes)
 	end
 end
 
-function Private:InitializeDB()
-	if type(LuckyMokRemindersDB) ~= 'table' then
-		LuckyMokRemindersDB = {}
+-- Creates the profile when there is none with that name
+function Private:LoadProfile(name)
+	local profiles = LuckyMokRemindersDB.profiles
+	if type(profiles[name]) ~= 'table' then
+		profiles[name] = {}
 	end
 
-	local db = LuckyMokRemindersDB
+	local db = profiles[name]
 	FillDefaults(db, Private.Defaults)
 
 	if type(db.classes) ~= 'table' then
@@ -195,6 +206,31 @@ function Private:InitializeDB()
 	RemoveOldGeneral(db.classes)
 
 	Private.db = db
+	Private.profile = name
 	Private.generalDB = Private:LoadSection('GENERAL')
 	Private.classDB = Private:LoadSection(class)
+
+	-- Last, so a broken import that errors above is not loaded again on every login
+	LuckyMokRemindersDB.profileKeys[Private.CharacterKey] = name
+end
+
+function Private:InitializeDB()
+	local sv = type(LuckyMokRemindersDB) == 'table' and LuckyMokRemindersDB or {}
+
+	-- Settings from before there were profiles become the Default one
+	if type(sv.profiles) ~= 'table' then
+		sv = { profileKeys = {}, profiles = { Default = sv } }
+	end
+
+	LuckyMokRemindersDB = sv
+
+	-- Forever names are unique per region, the full name stands without a realm there
+	local name, surname = UnitNameUnmodified('player')
+	if RegionalUniqueNamesEnabled() then
+		Private.CharacterKey = surname and name .. ' ' .. surname or name
+	else
+		Private.CharacterKey = name .. ' - ' .. GetRealmName()
+	end
+
+	Private:LoadProfile(sv.profileKeys[Private.CharacterKey] or 'Default')
 end

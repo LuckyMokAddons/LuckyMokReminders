@@ -314,7 +314,7 @@ local function ApplyStyle(object, cellWidth, cellHeight, growth)
 	local color = db.textColor
 	text:SetFont(font, db.textSize, db.textOutline == 'NONE' and '' or db.textOutline)
 	text:SetTextColor(color.r, color.g, color.b)
-	text:SetText(customText ~= '' and customText or Private:GetName(object.def) or '')
+	text:SetText(customText ~= '' and customText or object.def.text or Private:GetName(object.def) or '')
 	text:SetShown(db.showText)
 
 	if object.count then

@@ -94,11 +94,12 @@ local imbues = {
 
 -- Forever has one spell ID per rank: lists carry every rank plus the group version (Forever 1.60.1 DB2)
 -- Name and icon are spell IDs for label and icon, group counts members missing it (ALL or MANA classes)
+-- Text is the default Custom Text for long spell names, the settings window keeps showing the full name
 -- Choices offers every known spell and carried item as a smaller icon, for reminders with real alternatives
 Private.Reminders = {
 	-- Druid
 	{
-		key = 'markOfTheWild', class = 'DRUID', name = 1126, icon = 1126, group = 'ALL', cast = { 1126, 5232, 6756, 5234, 8907, 9884, 9885 },
+		key = 'markOfTheWild', class = 'DRUID', name = 1126, text = L["Mark"], icon = 1126, group = 'ALL', cast = { 1126, 5232, 6756, 5234, 8907, 9884, 9885 },
 		spells = { 1126, 5232, 6756, 5234, 8907, 9884, 9885, 21849, 21850 },
 	},
 	{
@@ -112,7 +113,7 @@ Private.Reminders = {
 		spells = { 13165, 14318, 14319, 14320, 14321, 14322, 25296, 13163, 5118, 13159, 20043, 20190, 13161, 1299445, 1299446, 1299447, 469145, 415423 },
 	},
 	{
-		key = 'trueshotAura', class = 'HUNTER', name = 19506, icon = 19506,
+		key = 'trueshotAura', class = 'HUNTER', name = 19506, text = L["Trueshot"], icon = 19506,
 		spells = { 19506, 20905, 20906, 1299346, 1299348 },
 	},
 	-- The Lone Wolf talent replaces the pet, Revive Pet follows when Call Pet fails on a dead one
@@ -123,7 +124,7 @@ Private.Reminders = {
 
 	-- Mage
 	{
-		key = 'arcaneIntellect', class = 'MAGE', name = 1459, icon = 1459, group = 'MANA', cast = { 1459, 1460, 1461, 10156, 10157 },
+		key = 'arcaneIntellect', class = 'MAGE', name = 1459, text = L["Intellect"], icon = 1459, group = 'MANA', cast = { 1459, 1460, 1461, 10156, 10157 },
 		spells = { 1459, 1460, 1461, 10156, 10157, 23028 },
 	},
 	{
@@ -146,25 +147,25 @@ Private.Reminders = {
 		spells = { 465, 643, 1032, 10290, 10291, 10292, 10293, 7294, 10298, 10299, 10300, 10301, 19746, 19876, 19895, 19896, 19888, 19897, 19898, 19891, 19899, 19900 },
 	},
 	{
-		key = 'righteousFury', class = 'PALADIN', name = 25780, icon = 25780, disabled = true,
+		key = 'righteousFury', class = 'PALADIN', name = 25780, text = L["Fury"], icon = 25780, disabled = true,
 		spells = { 25780, 407627 },
 	},
 
 	-- Priest
 	{
-		key = 'fortitude', class = 'PRIEST', name = 1243, icon = 1243, group = 'ALL', cast = { 1243, 1244, 1245, 2791, 10937, 10938 },
+		key = 'fortitude', class = 'PRIEST', name = 1243, text = L["Stamina"], icon = 1243, group = 'ALL', cast = { 1243, 1244, 1245, 2791, 10937, 10938 },
 		spells = { 1243, 1244, 1245, 2791, 10937, 10938, 21562, 21564 },
 	},
 	{
-		key = 'divineSpirit', class = 'PRIEST', name = 14752, icon = 14752, group = 'MANA', cast = { 14752, 14818, 14819, 27841 },
+		key = 'divineSpirit', class = 'PRIEST', name = 14752, text = L["Spirit"], icon = 14752, group = 'MANA', cast = { 14752, 14818, 14819, 27841 },
 		spells = { 14752, 14818, 14819, 27841, 27681 },
 	},
 	{
-		key = 'shadowProtection', class = 'PRIEST', name = 976, icon = 976, group = 'ALL', disabled = true, cast = { 976, 10957, 10958 },
+		key = 'shadowProtection', class = 'PRIEST', name = 976, text = L["Shadow"], icon = 976, group = 'ALL', disabled = true, cast = { 976, 10957, 10958 },
 		spells = { 976, 10957, 10958, 27683 },
 	},
 	{
-		key = 'innerFire', class = 'PRIEST', name = 588, icon = 588,
+		key = 'innerFire', class = 'PRIEST', name = 588, text = L["Armor"], icon = 588,
 		spells = { 588, 7128, 602, 1006, 10951, 10952 },
 	},
 	{
@@ -211,7 +212,7 @@ Private.Reminders = {
 
 	-- Warrior
 	{
-		key = 'battleShout', class = 'WARRIOR', name = 6673, icon = 6673, load = 'COMBAT',
+		key = 'battleShout', class = 'WARRIOR', name = 6673, text = L["Shout"], icon = 6673, load = 'COMBAT',
 		spells = { 6673, 5242, 6192, 11549, 11550, 11551, 25289 },
 	},
 
@@ -242,18 +243,18 @@ Private.Reminders = {
 	},
 	-- The Elemental Attractor casts the buff and is not used up, the reminder waits for one in the bags
 	{
-		key = 'magicalAwareness', name = 1297774, icon = 1297774, choices = true, reagents = { 281371 }, use = { 281371 },
+		key = 'magicalAwareness', name = 1297774, text = L["Awareness"], icon = 1297774, choices = true, reagents = { 281371 }, use = { 281371 },
 		spells = { 1297774 },
 	},
 
 	-- Gathering tracking shows once the spell is in the minimap tracking list (Forever 1.60.1 DB2)
 	-- One tracking spell is active at a time, any active one (Track Humanoids, Sense Undead) hides these
 	{
-		key = 'findHerbs', name = 2383, icon = 2383,
+		key = 'findHerbs', name = 2383, text = L["Herbs"], icon = 2383,
 		tracking = { 2383, 8387 },
 	},
 	{
-		key = 'findMinerals', name = 2580, icon = 2580,
+		key = 'findMinerals', name = 2580, text = L["Minerals"], icon = 2580,
 		tracking = { 2580, 8388 },
 	},
 }

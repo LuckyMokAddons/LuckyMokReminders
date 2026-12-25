@@ -4,6 +4,8 @@ local floor = math.floor
 local ipairs = ipairs
 local strtrim = strtrim
 local tinsert = table.insert
+local type = type
+local unpack = unpack
 
 local CreateFrame = CreateFrame
 local CreateMinimalSliderFormatter = CreateMinimalSliderFormatter
@@ -12,12 +14,8 @@ local ColorPickerFrame = ColorPickerFrame
 local GameTooltip = GameTooltip
 local MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin
 
--- With ElvUI loaded, CreateOptions adds its Skins module as Skins and swaps the two textures
-local Widgets = {
-	PlusTexture = [[Interface\Buttons\UI-PlusButton-UP]],
-	MinusTexture = [[Interface\Buttons\UI-MinusButton-UP]],
-}
-
+-- With ElvUI loaded, CreateOptions adds its Skins module and Media
+local Widgets = {}
 Private.Widgets = Widgets
 
 -- Every widget with a value sits in the widgets list of its parent, Refresh reads them all again
@@ -32,11 +30,23 @@ function Widgets:Refresh(parent)
 	end
 end
 
-function Widgets:Tooltip(frame, title, text)
+-- Lighter than ElvUI's widgets so they stand out on it
+-- SetTemplate and ElvUI's color updates call the key
+function Widgets:Panel(frame)
+	frame.callbackBackdropColor = function()
+		local r, g, b = unpack(Widgets.Media.backdropcolor)
+		frame:SetBackdropColor(r + 0.06, g + 0.06, b + 0.06)
+	end
+
+	frame:SetTemplate()
+end
+
+function Widgets:Tooltip(frame, title, text, owner)
 	if not text then return end
 
+	frame:EnableMouseMotion(true)
 	frame:HookScript('OnEnter', function()
-		GameTooltip:SetOwner(frame, 'ANCHOR_RIGHT')
+		GameTooltip:SetOwner(owner or frame, 'ANCHOR_RIGHT')
 		GameTooltip:SetText(title)
 		GameTooltip:AddLine(text, 1, 1, 1, true)
 		GameTooltip:Show()
@@ -84,7 +94,7 @@ function Widgets:Checkbox(parent, label, get, set, tooltip)
 	return check
 end
 
-function Widgets:Slider(parent, label, minValue, maxValue, step, get, set)
+function Widgets:Slider(parent, label, minValue, maxValue, step, get, set, tooltip)
 	local frame = CreateFrame('Frame', nil, parent)
 	frame:SetSize(240, 46)
 
@@ -109,16 +119,30 @@ function Widgets:Slider(parent, label, minValue, maxValue, step, get, set)
 		local backdrop = slider.Slider.backdrop
 		backdrop:SetPoint('TOPLEFT', 10, -5)
 		backdrop:SetPoint('BOTTOMRIGHT', -10, 5)
+
+		slider.Slider.barStep:SetStatusBarColor(1, 0.82, 0, 0.8)
+		slider.RightText:SetTextColor(1, 1, 1)
+
+		Widgets.Skins:HandleNextPrevButton(slider.Back, 'left', nil, true, nil, nil, 18)
+		slider.Back:SetPoint('RIGHT', slider.Slider, 'LEFT', -1, 0)
+		Widgets.Skins:HandleNextPrevButton(slider.Forward, 'right', nil, true, nil, nil, 18)
+		slider.Forward:SetPoint('LEFT', slider.Slider, 'RIGHT', 1, 0)
 	end
 
 	local formatters = { [MinimalSliderWithSteppersMixin.Label.Right] = CreateMinimalSliderFormatter(MinimalSliderWithSteppersMixin.Label.Right) }
 	frame.Refresh = function() slider:Init(get(), minValue, maxValue, (maxValue - minValue) / step, formatters) end
 
+	-- Not on the arrows, they turn off under the mouse at the end of the range and could leave the tooltip open
+	for _, part in ipairs({ frame, slider, slider.Slider }) do
+		Widgets:Tooltip(part, label, tooltip, frame)
+	end
+
 	Widgets:Add(parent, frame)
 	return frame
 end
 
-function Widgets:Dropdown(parent, label, options, width, get, set)
+-- Options is a list or a function that returns one, without get the entries are plain buttons
+function Widgets:Dropdown(parent, label, options, width, get, set, tooltip)
 	local frame = CreateFrame('Frame', nil, parent)
 	frame:SetSize(width + 8, 50)
 
@@ -128,6 +152,9 @@ function Widgets:Dropdown(parent, label, options, width, get, set)
 	local dropdown = CreateFrame('DropdownButton', nil, frame, 'WowStyle1DropdownTemplate')
 	dropdown:SetPoint('TOPLEFT', title, 'BOTTOMLEFT', 0, -4)
 	dropdown:SetWidth(width)
+	Widgets:Tooltip(frame, label, tooltip)
+	Widgets:Tooltip(dropdown, label, tooltip, frame)
+	frame.dropdown = dropdown
 
 	if Widgets.Skins then
 		Widgets.Skins:HandleDropDownBox(dropdown, width)
@@ -136,8 +163,12 @@ function Widgets:Dropdown(parent, label, options, width, get, set)
 	local function IsSelected(value) return get() == value end
 
 	dropdown:SetupMenu(function(_, rootDescription)
-		for _, option in ipairs(options) do
-			rootDescription:CreateRadio(option.text, IsSelected, set, option.value)
+		for _, option in ipairs(type(options) == 'function' and options() or options) do
+			if get then
+				rootDescription:CreateRadio(option.text, IsSelected, set, option.value)
+			else
+				rootDescription:CreateButton(option.text, set, option.value)
+			end
 		end
 	end)
 
@@ -194,6 +225,10 @@ function Widgets:ColorSwatch(parent, label, get, set)
 	local border = button:CreateTexture(nil, 'BACKGROUND')
 	border:SetAllPoints()
 	border:SetColorTexture(0.6, 0.6, 0.6)
+
+	if Widgets.Skins then
+		border:SetColorTexture(unpack(Widgets.Media.bordercolor))
+	end
 
 	local swatch = button:CreateTexture(nil, 'ARTWORK')
 	swatch:SetPoint('TOPLEFT', 1, -1)

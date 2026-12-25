@@ -59,13 +59,13 @@ Private.Reminders = {
 
 	-- Druid
 	{
-		key = 'markOfTheWild', class = 'DRUID', name = 1126, icon = 1126, group = 'ALL',
+		key = 'markOfTheWild', class = 'DRUID', name = 1126, text = L["Mark"], icon = 1126, group = 'ALL',
 		spells = { 1126 },
 	},
 
 	-- Evoker, the cast applies a different aura to every class
 	{
-		key = 'blessingOfTheBronze', class = 'EVOKER', name = 364342, icon = 364342, group = 'ALL', known = { 364342 },
+		key = 'blessingOfTheBronze', class = 'EVOKER', name = 364342, text = L["Bronze"], icon = 364342, group = 'ALL', known = { 364342 },
 		spells = { 381732, 381741, 381746, 381748, 381749, 381750, 381751, 381752, 381753, 381754, 381756, 381757, 381758 },
 	},
 
@@ -77,7 +77,7 @@ Private.Reminders = {
 
 	-- Mage
 	{
-		key = 'arcaneIntellect', class = 'MAGE', name = 1459, icon = 1459, group = 'ALL',
+		key = 'arcaneIntellect', class = 'MAGE', name = 1459, text = L["Intellect"], icon = 1459, group = 'ALL',
 		spells = { 1459 },
 	},
 	{
@@ -93,7 +93,7 @@ Private.Reminders = {
 
 	-- Priest
 	{
-		key = 'fortitude', class = 'PRIEST', name = 21562, icon = 21562, group = 'ALL',
+		key = 'fortitude', class = 'PRIEST', name = 21562, text = L["Stamina"], icon = 21562, group = 'ALL',
 		spells = { 21562 },
 	},
 	-- Voidform replaces Shadowform while it lasts
@@ -142,7 +142,7 @@ Private.Reminders = {
 
 	-- Warrior
 	{
-		key = 'battleShout', class = 'WARRIOR', name = 6673, icon = 6673, group = 'ALL',
+		key = 'battleShout', class = 'WARRIOR', name = 6673, text = L["Shout"], icon = 6673, group = 'ALL',
 		spells = { 6673 },
 	},
 	{
@@ -201,11 +201,11 @@ Private.Reminders = {
 
 	-- Gathering tracking shows once the spell is in the minimap tracking list
 	{
-		key = 'findHerbs', name = 2383, icon = 2383,
+		key = 'findHerbs', name = 2383, text = L["Herbs"], icon = 2383,
 		tracking = { 2383 },
 	},
 	{
-		key = 'findMinerals', name = 2580, icon = 2580,
+		key = 'findMinerals', name = 2580, text = L["Minerals"], icon = 2580,
 		tracking = { 2580 },
 	},
 }

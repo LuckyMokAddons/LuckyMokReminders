@@ -7,8 +7,11 @@ local LDB = LibStub('LibDataBroker-1.1')
 local LDBI = LibStub('LibDBIcon-1.0')
 
 local concat = table.concat
+local format = string.format
 local gmatch = string.gmatch
 local ipairs = ipairs
+local next = next
+local sort = table.sort
 local strlower = string.lower
 local strtrim = strtrim
 local tinsert = table.insert
@@ -18,11 +21,15 @@ local unpack = unpack
 local CreateFrame = CreateFrame
 local DoesSpellExist = C_Spell.DoesSpellExist
 local GetClassAtlas = GetClassAtlas
+local GetPixelToUIUnitFactor = PixelUtil.GetPixelToUIUnitFactor
 local IsShiftKeyDown = IsShiftKeyDown
 local Settings = Settings
 local StaticPopup_Show = StaticPopup_Show
 
+local ACCEPT = ACCEPT
+local CANCEL = CANCEL
 local CLASS_SORT_ORDER = CLASS_SORT_ORDER
+local GameTooltip = GameTooltip
 local LOCALIZED_CLASS_NAMES_MALE = LOCALIZED_CLASS_NAMES_MALE
 local RAID_CLASS_COLORS = RAID_CLASS_COLORS
 local StaticPopupDialogs = StaticPopupDialogs
@@ -30,13 +37,12 @@ local UIParent = UIParent
 local UISpecialFrames = UISpecialFrames
 
 -- Built on first open
-local window, treeContent, settingsPage, sectionPage, reminderPage
-local treeRows, sectionRows = {}, {}
+local window, settingsPage, profilesPage, sectionPage, reminderPage
+local navButtons, sectionRows = {}, {}
 
--- What the right side shows: a reminder, else the page of its section, else the settings
+-- What the window shows: a reminder, else the page of its section (PROFILES has its own), else the settings
 local section, entry
 local SelectEntry
-local expanded = { [Private.Class] = true }
 
 local GrowthOptions = {
 	{ value = 'RIGHT', text = L["Right"] },
@@ -65,11 +71,11 @@ local OutlineOptions = {
 
 local ShowOptions = {
 	{ key = 'world', text = L["World"], x = 0, y = -18 },
-	{ key = 'dungeon', text = L["Dungeon"], tooltip = Private.DungeonTooltip, x = 125, y = -18 },
-	{ key = 'raid', text = L["Raid"], x = 250, y = -18 },
-	{ key = 'pvp', text = L["PvP"], tooltip = L["Arenas and battlegrounds."], x = 375, y = -18 },
+	{ key = 'dungeon', text = L["Dungeon"], tooltip = Private.DungeonTooltip, x = 145, y = -18 },
+	{ key = 'raid', text = L["Raid"], x = 290, y = -18 },
+	{ key = 'pvp', text = L["PvP"], tooltip = L["Arenas and battlegrounds."], x = 435, y = -18 },
 	{ key = 'group', text = L["Only in a Group"], x = 0, y = -44 },
-	{ key = 'combat', text = L["Only in Combat"], x = 250, y = -44 },
+	{ key = 'combat', text = L["Only in Combat"], x = 290, y = -44 },
 }
 
 -- Spell IDs from a comma separated list, unknown ones are reported and dropped
@@ -105,16 +111,24 @@ local function GetEntries(name)
 	return entries
 end
 
+-- Every section that is not a class
+local SectionNames = {
+	SETTINGS = { icon = [[Interface\Icons\Trade_Engineering]], text = L["Global Settings"] },
+	PROFILES = { icon = [[Interface\Icons\INV_Misc_Book_09]], text = L["Profiles"] },
+	GENERAL = { icon = [[Interface\Icons\Spell_Misc_Food]], text = L["Shared Reminders"] },
+}
+
 local function ShowSectionName(icon, text, name)
-	if name and name ~= 'GENERAL' then
+	local info = SectionNames[name or 'SETTINGS']
+	if info then
+		icon:SetTexture(info.icon)
+		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		text:SetText(info.text)
+		text:SetTextColor(1, 0.82, 0)
+	else
 		icon:SetAtlas(GetClassAtlas(name))
 		text:SetText(LOCALIZED_CLASS_NAMES_MALE[name])
 		text:SetTextColor(RAID_CLASS_COLORS[name]:GetRGB())
-	else
-		icon:SetTexture(name and [[Interface\Icons\Spell_Misc_Food]] or [[Interface\Icons\Trade_Engineering]])
-		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		text:SetText(name and L["General Reminders"] or L["Settings"])
-		text:SetTextColor(1, 0.82, 0)
 	end
 end
 
@@ -149,87 +163,14 @@ local function CreateListRow(parent, width, height)
 	return row
 end
 
-local function RefreshTree()
-	local count = 0
-
-	local function ShowRow(name, item)
-		count = count + 1
-
-		local row = treeRows[count]
-		if not row then
-			row = CreateListRow(treeContent, 234, 22)
-			row:SetPoint('TOPLEFT', 0, -(count - 1) * 22)
-
-			row.selected = row:CreateTexture(nil, 'BACKGROUND')
-			row.selected:SetAllPoints()
-			row.selected:SetColorTexture(0.29, 0.92, 0.17, 0.2)
-
-			row.toggle = CreateFrame('Button', nil, row)
-			row.toggle:SetSize(18, 18)
-			row.toggle:SetPoint('RIGHT', -4, 0)
-			row.toggle:SetHighlightTexture([[Interface\Buttons\UI-PlusButton-Hilight]], 'ADD')
-			row.toggle:SetScript('OnClick', function()
-				expanded[row.section] = not expanded[row.section]
-				RefreshTree()
-			end)
-
-			-- A click on the section that is already open folds it
-			row:SetScript('OnClick', function(self)
-				if self.section and not self.entry then
-					expanded[self.section] = not (expanded[self.section] and section == self.section and not entry)
-				end
-
-				SelectEntry(self.section, self.entry)
-			end)
-
-			treeRows[count] = row
-		end
-
-		row.section, row.entry = name, item
-		row.icon:SetPoint('LEFT', item and 20 or 4, 0)
-		row.text:SetPoint('RIGHT', item and -4 or -26, 0)
-		row.selected:SetShown(name == section and (item and item.settings) == (entry and entry.settings))
-		row.toggle:SetShown(name ~= nil and not item)
-		row.toggle:SetNormalTexture(expanded[name] and Widgets.MinusTexture or Widgets.PlusTexture)
-
-		if item then
-			ShowEntryName(row.icon, row.text, item)
-		else
-			ShowSectionName(row.icon, row.text, name)
-		end
-
-		row:Show()
-	end
-
-	local function ShowSection(name)
-		ShowRow(name)
-
-		if expanded[name] then
-			for _, item in ipairs(GetEntries(name)) do
-				ShowRow(name, item)
-			end
-		end
-	end
-
-	ShowRow()
-	ShowSection('GENERAL')
-
-	for _, class in ipairs(CLASS_SORT_ORDER) do
-		ShowSection(class)
-	end
-
-	for i = count + 1, #treeRows do
-		treeRows[i]:Hide()
-	end
-
-	treeContent:SetHeight(count * 22)
-end
-
 local function RefreshConfig()
-	RefreshTree()
+	for _, button in ipairs(navButtons) do
+		button.selected:SetShown(button.section == section)
+	end
 
-	local page = (entry and reminderPage) or (section and sectionPage) or settingsPage
+	local page = (entry and reminderPage) or (section == 'PROFILES' and profilesPage) or (section and sectionPage) or settingsPage
 	settingsPage:SetShown(page == settingsPage)
+	profilesPage:SetShown(page == profilesPage)
 	sectionPage:SetShown(page == sectionPage)
 	reminderPage:SetShown(page == reminderPage)
 	page:Refresh()
@@ -253,11 +194,77 @@ function SelectEntry(newSection, newEntry)
 	RefreshConfig()
 end
 
+-- Text buttons for everything that is not a class, below them an icon per class
+-- A click on the open section leads back from one of its reminders
+local function CreateNavigation()
+	local padding = Widgets.Skins and 8 or 0
+	local r, g, b = 0.29, 0.92, 0.17
+
+	local header = CreateFrame('Frame', nil, window)
+	header:SetPoint('TOPLEFT', 12, -32)
+	header:SetPoint('TOPRIGHT', -12, -32)
+	header:SetHeight(68 + padding * 2)
+
+	if Widgets.Skins then
+		r, g, b = unpack(Widgets.Media.rgbvaluecolor)
+		Widgets:Panel(header)
+	end
+
+	local function AddButton(button, name)
+		local selected = CreateFrame('Frame', nil, button, 'BackdropTemplate')
+		selected:SetAllPoints()
+		selected:SetBackdrop({
+			edgeFile = [[Interface\Buttons\WHITE8X8]],
+			edgeSize = GetPixelToUIUnitFactor() / button:GetEffectiveScale(),
+		})
+		selected:SetBackdropBorderColor(r, g, b)
+
+		button.section, button.selected = name, selected
+		button:SetScript('OnClick', function() SelectEntry(name) end)
+		tinsert(navButtons, button)
+	end
+
+	local width = (600 - padding * 2) / 3
+	for index, name in ipairs({ 'SETTINGS', 'GENERAL', 'PROFILES' }) do
+		local button = Widgets:Button(header, SectionNames[name].text, width)
+		button:SetPoint('TOPLEFT', padding + (index - 1) * (width + 8), -padding)
+		AddButton(button, name ~= 'SETTINGS' and name or nil)
+	end
+
+	for index, class in ipairs(CLASS_SORT_ORDER) do
+		local button = CreateFrame('Button', nil, header)
+		button:SetSize(36, 36)
+		button:SetPoint('BOTTOM', (index - (#CLASS_SORT_ORDER + 1) / 2) * 44, padding)
+		button:SetNormalAtlas(GetClassAtlas(class))
+		button:SetHighlightAtlas(GetClassAtlas(class), 'ADD')
+		button:GetHighlightTexture():SetAlpha(0.3)
+		AddButton(button, class)
+
+		button:SetScript('OnEnter', function()
+			GameTooltip:SetOwner(button, 'ANCHOR_RIGHT')
+			GameTooltip:SetText(LOCALIZED_CLASS_NAMES_MALE[class], RAID_CLASS_COLORS[class]:GetRGB())
+			GameTooltip:Show()
+		end)
+		button:SetScript('OnLeave', GameTooltip_Hide)
+	end
+end
+
 local function CreatePage()
 	local page = CreateFrame('Frame', nil, window)
-	page:SetPoint('TOPLEFT', 284, -32)
+	page:SetPoint('TOPLEFT', 12, -108)
 	page:SetPoint('BOTTOMRIGHT', -12, 44)
 	page.widgets = {}
+
+	-- The backdrop sits one level below the page, unraised it would share the window's level
+	if Widgets.Skins then
+		page:SetPoint('TOPLEFT', 20, -128)
+		page:SetPoint('BOTTOMRIGHT', -20, 58)
+		page:OffsetFrameLevel(1)
+		page:CreateBackdrop()
+		page.backdrop:SetPoint('TOPLEFT', -8, 4)
+		page.backdrop:SetPoint('BOTTOMRIGHT', 8, -4)
+		Widgets:Panel(page.backdrop)
+	end
 
 	page.icon = page:CreateTexture(nil, 'ARTWORK')
 	page.icon:SetSize(32, 32)
@@ -269,11 +276,11 @@ local function CreatePage()
 	return page
 end
 
-local function CreateScroll(parent, width)
+local function CreateScroll(parent, width, frameType)
 	local scroll = CreateFrame('ScrollFrame', nil, parent, 'ScrollFrameTemplate')
 	scroll.ScrollBar:SetHideIfUnscrollable(true)
 
-	local content = CreateFrame('Frame', nil, scroll)
+	local content = CreateFrame(frameType or 'Frame', nil, scroll)
 	content:SetSize(width, 1)
 	scroll:SetScrollChild(content)
 
@@ -290,67 +297,191 @@ local function SetMinimapHidden(hide)
 end
 
 local function CreateSettingsPage()
-	local db = Private.db
 	local page = CreatePage()
 
-	local function Get(key) return function() return db[key] end end
-	local function Set(key) return function(value) db[key] = value Private:UpdateStyle() end end
+	local function Get(key) return function() return Private.db[key] end end
+	local function Set(key) return function(value) Private.db[key] = value Private:UpdateStyle() end end
 
 	local enable = Widgets:Checkbox(page, L["Enable"], Get('enabled'), Set('enabled'))
 	enable:SetPoint('TOPLEFT', 0, -48)
 
 	local hideCombat = Widgets:Checkbox(page, L["Hide in Combat"], Get('hideCombat'), Set('hideCombat'))
-	hideCombat:SetPoint('TOPLEFT', 0, -76)
+	hideCombat:SetPoint('TOPLEFT', 0, -80)
 
-	local hideResting = Widgets:Checkbox(page, L["Hide While Resting"], Get('hideResting'), Set('hideResting'))
-	hideResting:SetPoint('TOPLEFT', 0, -104)
+	local hideResting = Widgets:Checkbox(page, L["Hide While Resting"], Get('hideResting'), Set('hideResting'), L["In cities and inns."])
+	hideResting:SetPoint('TOPLEFT', 0, -112)
 
 	local hideTaxi = Widgets:Checkbox(page, L["Hide on Flight Paths"], Get('hideTaxi'), Set('hideTaxi'))
-	hideTaxi:SetPoint('TOPLEFT', 0, -132)
+	hideTaxi:SetPoint('TOPLEFT', 0, -144)
 
-	local minimapIcon = Widgets:Checkbox(page, L["Minimap Icon"], function() return not db.minimap.hide end, function(value) SetMinimapHidden(not value) end)
-	minimapIcon:SetPoint('TOPLEFT', 0, -160)
+	local minimapIcon = Widgets:Checkbox(page, L["Minimap Icon"], function() return not Private.db.minimap.hide end, function(value) SetMinimapHidden(not value) end)
+	minimapIcon:SetPoint('TOPLEFT', 0, -176)
 
-	local growth = Widgets:Dropdown(page, L["Growth Direction"], GrowthOptions, 160, Get('growth'), Set('growth'))
-	growth:SetPoint('TOPLEFT', 4, -200)
+	local growth = Widgets:Dropdown(page, L["Growth Direction"], GrowthOptions, 160, Get('growth'), Set('growth'), L["The side the next icon appears on. A centered row stays in the middle of its position."])
+	growth:SetPoint('TOPLEFT', 4, -220)
 
 	local iconSize = Widgets:Slider(page, L["Icon Size"], 16, 80, 1, Get('iconSize'), Set('iconSize'))
-	iconSize:SetPoint('TOPLEFT', 4, -260)
+	iconSize:SetPoint('TOPLEFT', 4, -284)
 
-	local spacing = Widgets:Slider(page, L["Spacing"], 0, 30, 1, Get('spacing'), Set('spacing'))
-	spacing:SetPoint('TOPLEFT', 4, -316)
+	local spacing = Widgets:Slider(page, L["Spacing"], 0, 30, 1, Get('spacing'), Set('spacing'), L["Space between two reminders."])
+	spacing:SetPoint('TOPLEFT', 4, -348)
 
-	local choiceSize = Widgets:Slider(page, L["Choice Icon Size"], 12, 60, 1, Get('choiceSize'), Set('choiceSize'))
-	choiceSize:SetPoint('TOPLEFT', 4, -372)
+	local choiceSize = Widgets:Slider(page, L["Choice Icon Size"], 12, 60, 1, Get('choiceSize'), Set('choiceSize'), L["Size of the small icons next to a reminder that show what you can use for it."])
+	choiceSize:SetPoint('TOPLEFT', 4, -412)
 
-	local showText = Widgets:Checkbox(page, L["Show Text"], Get('showText'), Set('showText'))
-	showText:SetPoint('TOPLEFT', 270, -48)
+	local showText = Widgets:Checkbox(page, L["Show Text"], Get('showText'), Set('showText'), L["Shows the name or custom text next to each icon."])
+	showText:SetPoint('TOPLEFT', 310, -48)
 
-	local position = Widgets:Dropdown(page, L["Text Position"], TextPositionOptions, 160, Get('textPosition'), Set('textPosition'))
-	position:SetPoint('TOPLEFT', 274, -84)
+	local position = Widgets:Dropdown(page, L["Text Position"], TextPositionOptions, 160, Get('textPosition'), Set('textPosition'), L["The choice icons move to a side without text."])
+	position:SetPoint('TOPLEFT', 314, -92)
 
-	local outline = Widgets:Dropdown(page, L["Font Outline"], OutlineOptions, 160, Get('textOutline'), Set('textOutline'))
-	outline:SetPoint('TOPLEFT', 274, -144)
+	local outline = Widgets:Dropdown(page, L["Font Outline"], OutlineOptions, 160, Get('textOutline'), Set('textOutline'), L["The Slug options draw sharper edges."])
+	outline:SetPoint('TOPLEFT', 314, -156)
 
 	local size = Widgets:Slider(page, L["Font Size"], 6, 32, 1, Get('textSize'), Set('textSize'))
-	size:SetPoint('TOPLEFT', 274, -204)
+	size:SetPoint('TOPLEFT', 314, -220)
 
-	local width = Widgets:Slider(page, L["Text Width"], 20, 200, 1, Get('textWidth'), Set('textWidth'))
-	width:SetPoint('TOPLEFT', 274, -260)
+	local width = Widgets:Slider(page, L["Text Width"], 20, 200, 1, Get('textWidth'), Set('textWidth'), L["Longer text is cut off. More width can also move the icons further apart."])
+	width:SetPoint('TOPLEFT', 314, -284)
 
 	local color = Widgets:ColorSwatch(page, L["Text Color"], Get('textColor'), function(r, g, b)
-		local textColor = db.textColor
+		local textColor = Private.db.textColor
 		textColor.r, textColor.g, textColor.b = r, g, b
 		Private:UpdateStyle()
 	end)
-	color:SetPoint('TOPLEFT', 276, -320)
+	color:SetPoint('TOPLEFT', 316, -352)
 
-	local countOutline = Widgets:Dropdown(page, L["Count Outline"], OutlineOptions, 160, Get('countOutline'), Set('countOutline'))
-	countOutline:SetPoint('TOPLEFT', 274, -372)
+	local countOutline = Widgets:Dropdown(page, L["Count Outline"], OutlineOptions, 160, Get('countOutline'), Set('countOutline'), L["Outline of the numbers on the group count and choice icons."])
+	countOutline:SetPoint('TOPLEFT', 314, -412)
 
 	function page:Refresh()
 		ShowSectionName(page.icon, page.title)
 		Widgets:Refresh(page)
+	end
+
+	return page
+end
+
+local function GetProfiles(others)
+	local options = {}
+	for name in next, LuckyMokRemindersDB.profiles do
+		if not others or name ~= Private.profile then
+			tinsert(options, { value = name, text = name })
+		end
+	end
+
+	sort(options, function(a, b) return a.text < b.text end)
+	return options
+end
+
+-- The popup does not block the window, a profile switched behind it drops the question
+local function Confirm(text, callback)
+	local profile = Private.profile
+	StaticPopup_Show('LUCKYMOKREMINDERS_CONFIRM', text, nil, function()
+		if Private.profile == profile then
+			callback()
+		end
+	end)
+end
+
+local function CreateProfilesPage()
+	local page = CreatePage()
+
+	local function GetOthers() return GetProfiles(true) end
+
+	local current = Widgets:Dropdown(page, L["Current Profile"], GetProfiles, 160, function() return Private.profile end, function(name)
+		Private:SetProfile(name)
+	end, L["Every character remembers its own profile. New ones start with Default."])
+	current:SetPoint('TOPLEFT', 4, -48)
+
+	local newTitle = Widgets:Title(page, L["New Profile"])
+	newTitle:SetPoint('TOPLEFT', 314, -48)
+
+	local input = Widgets:InputBox(page, 130)
+	input:SetPoint('TOPLEFT', newTitle, 'BOTTOMLEFT', 6, -6)
+	input:SetMaxLetters(50)
+	Widgets:Tooltip(input, L["New Profile"], L["Creates a profile with the default settings and switches to it."])
+
+	local function AddProfile()
+		local name = strtrim(input:GetText())
+		if name ~= '' then
+			input:ClearFocus()
+			Private:SetProfile(name)
+		end
+	end
+
+	input:SetScript('OnEnterPressed', AddProfile)
+
+	local add = Widgets:Button(page, L["Add"], 100, AddProfile)
+	add:SetPoint('LEFT', input, 'RIGHT', 8, 0)
+
+	local copy = Widgets:Dropdown(page, L["Copy From"], GetOthers, 160, nil, function(name)
+		Confirm(format(L["Replace every setting of %s with those of %s?"], Private.profile, name), function() Private:CopyProfile(name) end)
+	end, L["Replaces the settings of the current profile with those of another one."])
+	copy:SetPoint('TOPLEFT', 4, -108)
+	copy.dropdown:SetDefaultText(L["Choose a Profile"])
+
+	local delete = Widgets:Dropdown(page, L["Delete"], GetOthers, 160, nil, function(name)
+		Confirm(format(L["Delete the profile %s?"], name), function()
+			Private:DeleteProfile(name)
+			RefreshConfig()
+		end)
+	end, L["Characters that use the deleted profile go back to Default."])
+	delete:SetPoint('TOPLEFT', 314, -108)
+	delete.dropdown:SetDefaultText(L["Choose a Profile"])
+
+	local reset = Widgets:Button(page, L["Restore Defaults"], 200, function()
+		Confirm(format(L["Reset every setting of %s?"], Private.profile), function() Private:ResetProfile() end)
+	end)
+	reset:SetPoint('TOPLEFT', 4, -168)
+
+	local stringTitle = Widgets:Title(page, L["Profile String"])
+	stringTitle:SetPoint('TOPLEFT', 4, -206)
+
+	local panel = CreateFrame('Frame', nil, page, not Widgets.Skins and 'InsetFrameTemplate' or nil)
+	panel:SetPoint('TOPLEFT', 0, -224)
+	panel:SetPoint('BOTTOMRIGHT', 0, 34)
+
+	-- ElvUI's color updates call the key
+	if Widgets.Skins then
+		panel.callbackBackdropColor = function() panel:SetBackdropColor(0, 0, 0) end
+		panel:SetTemplate()
+	else
+		panel.Bg:SetColorTexture(0, 0, 0)
+	end
+
+	local scroll, box = CreateScroll(panel, 560, 'EditBox')
+	scroll:SetPoint('TOPLEFT', 6, -6)
+	scroll:SetPoint('BOTTOMRIGHT', -24, 6)
+	scroll:EnableMouse(true)
+	scroll:SetScript('OnMouseDown', function() box:SetFocus() end)
+	box:SetMultiLine(true)
+	box:SetAutoFocus(false)
+	box:SetFontObject('ChatFontNormal')
+	box:SetScript('OnEscapePressed', function() box:ClearFocus() end)
+
+	local export = Widgets:Button(page, L["Export"], 120, function()
+		box:SetText(Private:ExportProfile())
+		box:SetFocus()
+		box:HighlightText()
+	end)
+	export:SetPoint('BOTTOMLEFT', 0, 4)
+	Widgets:Tooltip(export, L["Export"], L["Puts the current profile into the box as text. Copy it with Ctrl+C."])
+
+	local import = Widgets:Button(page, L["Import"], 120, function() Private:ImportProfile(box:GetText()) end)
+	import:SetPoint('LEFT', export, 'RIGHT', 8, 0)
+	Widgets:Tooltip(import, L["Import"], L["Paste a profile string into the box first."])
+
+	function page:Refresh()
+		ShowSectionName(page.icon, page.title, section)
+		Widgets:Refresh(page)
+
+		local others = #GetOthers() > 0
+		copy.dropdown:SetEnabled(others)
+		delete.dropdown:SetEnabled(others)
+
+		input:SetText('')
+		box:SetText('')
 	end
 
 	return page
@@ -363,7 +494,7 @@ local function CreateSectionPage()
 	local note = Widgets:Title(page, L["These reminders are shared by all classes."], 'GameFontHighlightSmall')
 	note:SetPoint('TOPLEFT', page.icon, 'BOTTOMLEFT', 0, -8)
 
-	local scroll, content = CreateScroll(page, 500)
+	local scroll, content = CreateScroll(page, 580)
 	scroll:SetPoint('TOPLEFT', 0, -66)
 	scroll:SetPoint('BOTTOMRIGHT', -20, 60)
 
@@ -391,7 +522,7 @@ local function CreateSectionPage()
 	add:SetPoint('LEFT', input, 'RIGHT', 10, 0)
 
 	local function CreateRow(index)
-		local row = CreateListRow(content, 500, 28)
+		local row = CreateListRow(content, 580, 28)
 		row:SetPoint('TOPLEFT', 0, -(index - 1) * 28)
 		row.icon:SetPoint('LEFT', 32, 0)
 
@@ -404,10 +535,7 @@ local function CreateSectionPage()
 		end)
 		row.enable:SetPoint('LEFT', 2, 0)
 
-		row:SetScript('OnClick', function(self)
-			expanded[section] = true
-			SelectEntry(section, self.entry)
-		end)
+		row:SetScript('OnClick', function(self) SelectEntry(section, self.entry) end)
 
 		return row
 	end
@@ -439,7 +567,7 @@ end
 
 local function CreateShowIn(page)
 	local block = CreateFrame('Frame', nil, page)
-	block:SetSize(520, 72)
+	block:SetSize(600, 72)
 
 	local title = Widgets:Title(block, L["Show In"])
 	title:SetPoint('TOPLEFT', 4, 0)
@@ -496,7 +624,9 @@ local function CreateReminderPage()
 	local anyone = Widgets:Checkbox(page, L["Count Other Warlocks"], Get('anyone'), Set('anyone'), L["The Soulstone of any warlock hides the reminder, not only your own."])
 	anyone.applies = function() return entry.def.target end
 
-	Widgets:EditBox(page, L["Custom Text"], L["Shown instead of the name."], 300, Get('text'), Set('text'))
+	Widgets:EditBox(page, L["Custom Text"], L["Shown with the icon. Leave it empty for the default."], 300, function()
+		return entry.settings.text ~= '' and entry.settings.text or entry.def.text or ''
+	end, Set('text'))
 
 	local extra = Widgets:EditBox(page, L["Also Counts"], L["Spell IDs separated by commas that count as the buff too."], 300, function()
 		return concat(entry.settings.extra or {}, ', ')
@@ -521,17 +651,20 @@ local function CreateReminderPage()
 	end)
 	spells.applies = function() return entry.index end
 
+	local back = Widgets:Button(page, L["Back"], 80, function() SelectEntry(section) end)
+	back:SetPoint('TOPRIGHT', -4, -8)
+
 	local delete = Widgets:Button(page, L["Delete"], 100, function()
 		local index = entry.index
 		SelectEntry(section)
 		Private:RemoveCustom(section, index)
 		RefreshConfig()
 	end)
-	delete:SetPoint('TOPRIGHT', -4, -8)
+	delete:SetPoint('RIGHT', back, 'LEFT', -8, 0)
 
 	function page:Refresh()
 		ShowEntryName(page.icon, page.title, entry)
-		subtitle:SetText(section == 'GENERAL' and L["General Reminders"] or LOCALIZED_CLASS_NAMES_MALE[section])
+		subtitle:SetText(section == 'GENERAL' and L["Shared Reminders"] or LOCALIZED_CLASS_NAMES_MALE[section])
 		delete:SetShown(entry.index ~= nil)
 
 		local y = -66
@@ -549,6 +682,15 @@ local function CreateReminderPage()
 
 	return page
 end
+
+StaticPopupDialogs.LUCKYMOKREMINDERS_CONFIRM = {
+	text = '%s',
+	button1 = ACCEPT,
+	button2 = CANCEL,
+	OnAccept = function(_, callback) callback() end,
+	whileDead = 1,
+	hideOnEscape = 1,
+}
 
 StaticPopupDialogs.LUCKYMOKREMINDERS_LINK = {
 	text = Private.Name,
@@ -577,7 +719,7 @@ StaticPopupDialogs.LUCKYMOKREMINDERS_LINK = {
 local function CreateWindow()
 	window = CreateFrame('Frame', 'LuckyMokRemindersConfig', UIParent, 'DefaultPanelTemplate')
 	window:Hide()
-	window:SetSize(832, 540)
+	window:SetSize(640, 704)
 	window:SetPoint('CENTER')
 	window:SetFrameStrata('HIGH')
 	window:SetToplevel(true)
@@ -588,43 +730,45 @@ local function CreateWindow()
 	window:RegisterForDrag('LeftButton')
 	window:SetScript('OnDragStart', function() window:StartMoving() end)
 	window:SetScript('OnDragStop', function() window:StopMovingOrSizing() end)
-	window.TitleContainer.TitleText:SetText(Private.Name)
+
+	local title = window.TitleContainer.TitleText
+	title:SetFontObject('GameFontNormalLarge')
+	title:SetPoint('TOP', 0, -3)
+	title:SetText(Private.Name)
+
 	tinsert(UISpecialFrames, 'LuckyMokRemindersConfig')
 
 	-- The template script closes through HideUIPanel, which is blocked in combat
 	window.CloseButton = CreateFrame('Button', nil, window, 'UIPanelCloseButtonDefaultAnchors')
 	window.CloseButton:SetScript('OnClick', function() window:Hide() end)
 
-	local tree = CreateFrame('Frame', nil, window, not Widgets.Skins and 'InsetFrameTemplate' or nil)
-	tree:SetPoint('TOPLEFT', 12, -32)
-	tree:SetPoint('BOTTOMLEFT', 12, 44)
-	tree:SetWidth(264)
-
-	local scroll
-	scroll, treeContent = CreateScroll(tree, 234)
-	scroll:SetPoint('TOPLEFT', 6, -6)
-	scroll:SetPoint('BOTTOMRIGHT', -24, 6)
-
+	CreateNavigation()
 	settingsPage = CreateSettingsPage()
+	profilesPage = CreateProfilesPage()
 	sectionPage = CreateSectionPage()
 	reminderPage = CreateReminderPage()
 
+	local footer = CreateFrame('Frame', nil, window)
+	footer:SetPoint('BOTTOMLEFT', 12, 12)
+	footer:SetPoint('BOTTOMRIGHT', -12, 12)
+	footer:SetHeight(Widgets.Skins and 34 or 22)
+
+	local reset = Widgets:Button(footer, L["Reset Position"], 160, function() Private:ResetPosition() end)
+	reset:SetPoint('CENTER')
+
 	-- SetUnlocked keeps the label in sync, the slash command toggles it too
-	local lock = Widgets:Button(window, Private.unlocked and L["Lock"] or L["Unlock"], 120, function() Private:SetUnlocked(not Private.unlocked) end)
-	lock:SetPoint('BOTTOMLEFT', 12, 12)
+	local lock = Widgets:Button(footer, Private.unlocked and L["Lock"] or L["Unlock"], 120, function() Private:SetUnlocked(not Private.unlocked) end)
+	lock:SetPoint('RIGHT', reset, 'LEFT', -8, 0)
 	Private.LockButton = lock
 
-	local reset = Widgets:Button(window, L["Reset Position"], 160, function() Private:ResetPosition() end)
-	reset:SetPoint('LEFT', lock, 'RIGHT', 8, 0)
-
-	local discord = Widgets:Button(window, 'Discord', 120, function() StaticPopup_Show('LUCKYMOKREMINDERS_LINK', nil, nil, 'https://discord.luckyone.dev') end)
+	local discord = Widgets:Button(footer, 'Discord', 120, function() StaticPopup_Show('LUCKYMOKREMINDERS_LINK', nil, nil, 'https://discord.luckyone.dev') end)
 	discord:SetPoint('LEFT', reset, 'RIGHT', 8, 0)
 
 	-- Solid, ElvUI reads this in place of its backdrop fade alpha
 	if Widgets.Skins then
 		window.customBackdropAlpha = 1
 		Widgets.Skins:HandleFrame(window)
-		tree:SetTemplate('Transparent')
+		Widgets:Panel(footer)
 	end
 
 	window:SetScript('OnShow', RefreshConfig)
@@ -666,13 +810,21 @@ local launcher = LDB:NewDataObject(Name, {
 	end,
 })
 
+-- An open reminder belongs to the old profile, its section stays selected
+function Private:ResetOptions()
+	LDBI:Refresh(Name, Private.db.minimap)
+
+	if window then
+		SelectEntry(section)
+	end
+end
+
 -- Blizzard's settings only get a button, the window works in combat and next to the icons
 function Private:CreateOptions()
 	-- ElvUI is initialized by now (OptionalDeps)
 	local E = _G.ElvUI and unpack(_G.ElvUI)
 	if E then
-		Widgets.Skins = E:GetModule('Skins')
-		Widgets.PlusTexture, Widgets.MinusTexture = E.Media.Textures.PlusButton, E.Media.Textures.MinusButton
+		Widgets.Skins, Widgets.Media = E:GetModule('Skins'), E.media
 	end
 
 	local panel = CreateFrame('Frame')

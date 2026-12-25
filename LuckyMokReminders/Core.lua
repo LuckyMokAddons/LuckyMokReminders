@@ -186,8 +186,7 @@ local function BuildObjects()
 
 	for _, def in ipairs(Private.Reminders) do
 		if not def.class or def.class == class then
-			local db = Private:IsInSection(def, class) and Private.classDB or Private.generalDB
-			local settings = db.reminders[def.key]
+			local settings = Private:GetSettings(def)
 			local object = Private:CreateObject((def.enchant and 'enchant') or (def.target and 'target') or (def.spells and 'aura') or 'plain', def, settings)
 			object.available = not def.class and not def.enchant
 			object.reagents = def.reagents or (def.classReagents and def.classReagents[class])

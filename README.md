@@ -12,6 +12,7 @@ Reminders for class buffs, food, flasks, weapon enchants, pets and healthstones.
 - **Right place, right time.** Pick world, dungeons, raids or PvP for each reminder, only in a group or only in combat.
 - **Add your own.** Custom reminders for any buff by spell ID.
 - **Make it fit your UI.** Change position, size, spacing, growth direction and text. The settings window has an ElvUI skin.
+- **Profiles.** Create, copy and reset them, or share one as a string. Switching needs no reload.
 
 ## Quick Start
 
@@ -59,7 +60,8 @@ Everything else shows everywhere.
 
 - **Click the reminder itself:** turn on Click to Use for a reminder and its own icon casts the buff or uses the item (out of combat).
 - **Weapon enchants:** oils, stones, imbues, rites and WoW: Forever poisons are set up per class under Main Hand and Off Hand.
-- **Alts:** settings are shared by all your characters, and you can set up every class from any of them.
+- **Alts:** all your characters share the Default profile until you pick another one, and you can set up every class from any of them.
+- **Short names:** long spell names show a short text under the icon, like Stamina for Power Word: Fortitude. Change it under Custom Text.
 - **Similar buffs:** if another buff should count too, add its spell ID under Also Counts, for example Camp Benefits (1229741) for Arcane Intellect on WoW: Forever.
 - **Quiet moments:** the icons can hide in combat, while resting or on flight paths.
 - **Mythic+:** addons cannot read most buffs there. The reminders still show, but only group buffs, rogue poisons and weapon enchants can be clicked.

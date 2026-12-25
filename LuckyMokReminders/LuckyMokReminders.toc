@@ -32,6 +32,7 @@ Display.lua
 Clicks.lua
 Choices.lua
 Core.lua
+Profiles.lua
 
 Widgets.lua
 Config.lua
