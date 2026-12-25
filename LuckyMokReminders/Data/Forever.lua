@@ -15,7 +15,40 @@ local mindNumbing = { 9186, 6951, 5237 }
 local wound = { 10922, 10921, 10920, 10918 }
 local occult = { 234444, 226374 }
 
-Private.PoisonEnchants = {
+-- Stones, oils, warlock stones and mage scrolls, same order (Forever 1.60.1 DB2)
+local sharpeningStone = { 12404, 7964, 2871, 2863, 2862, 287978 }
+local weightstone = { 12643, 7965, 3241, 3240, 3239 }
+local elementalStone = { 18262, 287980 }
+local wizardOil = { 20749, 20750, 20746, 287979, 20744 }
+local manaOil = { 20748, 20747, 20745 }
+local firestone = { 13701, 13700, 13699, 1254 }
+local spellstone = { 13603, 13602, 5522 }
+local flameScroll = { 277500, 277497, 274947, 277503 }
+local frostScroll = { 277501, 277485 }
+local knifeScroll = { 277488, 275067 }
+
+local enchantItems = {
+	13701, 13700, 13699, 1254, 13603, 13602, 5522,
+	277500, 277501, 277502, 277503, 277494, 277495, 277496, 277497, 277485, 277486, 277487, 274947,
+	277498, 277488, 275067, 277489,
+	20749, 20750, 20746, 287979, 20744, 20748, 20747, 20745, 23123, 23122, 18262, 287980, 211845,
+	12404, 7964, 2871, 2863, 2862, 287978, 12643, 7965, 3241, 3240, 3239, 3829, 3824,
+}
+
+-- Weapon subclasses an item goes on, items not listed go on every weapon
+local blades = { [0] = true, [1] = true, [6] = true, [7] = true, [8] = true, [15] = true }
+local blunts = { [4] = true, [5] = true, [10] = true, [13] = true }
+local staves, daggers, swords = { [10] = true }, { [15] = true }, { [7] = true }
+
+Private.WeaponTypes = {
+	[12404] = blades, [7964] = blades, [2871] = blades, [2863] = blades, [2862] = blades, [287978] = blades,
+	[12643] = blunts, [7965] = blunts, [3241] = blunts, [3240] = blunts, [3239] = blunts,
+	[277500] = staves, [277501] = staves, [277502] = staves, [277503] = staves, [277494] = staves, [277495] = staves,
+	[277496] = staves, [277497] = staves, [277485] = staves, [277486] = staves, [277487] = staves, [274947] = staves,
+	[277498] = daggers, [277488] = daggers, [275067] = daggers, [277489] = swords,
+}
+
+Private.EnchantItems = {
 	[323] = instant, [324] = instant, [325] = instant, [623] = instant, [624] = instant, [625] = instant,
 	[7] = deadly, [8] = deadly, [626] = deadly, [627] = deadly, [2630] = deadly,
 	[22] = crippling, [603] = crippling,
@@ -23,6 +56,19 @@ Private.PoisonEnchants = {
 	[703] = wound, [704] = wound, [705] = wound, [706] = wound,
 	[7254] = { 217345 }, [7255] = { 217346 }, [7256] = { 217347 },
 	[7542] = occult, [7651] = occult,
+	[40] = sharpeningStone, [13] = sharpeningStone, [14] = sharpeningStone, [483] = sharpeningStone, [1643] = sharpeningStone,
+	[19] = weightstone, [20] = weightstone, [21] = weightstone, [484] = weightstone, [1703] = weightstone,
+	[2506] = elementalStone,
+	[2623] = wizardOil, [2626] = wizardOil, [2627] = wizardOil, [2628] = wizardOil,
+	[2624] = manaOil, [2625] = manaOil, [2629] = manaOil,
+	[25] = { 3824 }, [26] = { 3829 }, [2684] = { 23122 }, [2685] = { 23123 }, [7098] = { 211845 },
+	[1803] = firestone, [1823] = firestone, [1824] = firestone, [1825] = firestone,
+	[8059] = spellstone, [8060] = spellstone, [8061] = spellstone,
+	[8700] = flameScroll, [8713] = flameScroll, [8716] = flameScroll,
+	[8709] = frostScroll, [8717] = frostScroll,
+	[8698] = knifeScroll, [8710] = knifeScroll,
+	[8706] = { 277487 }, [8707] = { 277489 }, [8708] = { 277486 }, [8711] = { 277494 },
+	[8712] = { 277495 }, [8714] = { 277496 }, [8715] = { 277498 }, [8718] = { 277502 },
 }
 
 -- Every food that gives one of the food reminder's auras (Forever 1.60.1 DB2)
@@ -48,6 +94,7 @@ local imbues = {
 
 -- Forever has one spell ID per rank: lists carry every rank plus the group version (Forever 1.60.1 DB2)
 -- Name and icon are spell IDs for label and icon, group counts members missing it (ALL or MANA classes)
+-- Choices offers every known spell and carried item as a smaller icon, for reminders with real alternatives
 Private.Reminders = {
 	-- Druid
 	{
@@ -61,7 +108,7 @@ Private.Reminders = {
 
 	-- Hunter
 	{
-		key = 'aspect', class = 'HUNTER', label = L["Aspect"], icon = 13165,
+		key = 'aspect', class = 'HUNTER', label = L["Aspect"], icon = 13165, choices = true,
 		spells = { 13165, 14318, 14319, 14320, 14321, 14322, 25296, 13163, 5118, 13159, 20043, 20190, 13161, 1299445, 1299446, 1299447, 469145, 415423 },
 	},
 	{
@@ -80,22 +127,22 @@ Private.Reminders = {
 		spells = { 1459, 1460, 1461, 10156, 10157, 23028 },
 	},
 	{
-		key = 'mageArmor', class = 'MAGE', label = L["Armor"], icon = 7302,
+		key = 'mageArmor', class = 'MAGE', label = L["Armor"], icon = 7302, choices = true,
 		spells = { 168, 7300, 7301, 7302, 7320, 10219, 10220, 6117, 22782, 22783 },
 	},
 	-- Dampen Magic and Amplify Magic replace each other on a unit
 	{
-		key = 'dampenAmplify', class = 'MAGE', label = L["Magic"], icon = 604, group = 'ALL', groupDisabled = true,
+		key = 'dampenAmplify', class = 'MAGE', label = L["Magic"], icon = 604, group = 'ALL', groupDisabled = true, choices = true,
 		spells = { 604, 8450, 8451, 10173, 10174, 1008, 8455, 10169, 10170 },
 	},
 
 	-- Paladin
 	{
-		key = 'blessing', class = 'PALADIN', label = L["Blessing"], icon = 19740,
+		key = 'blessing', class = 'PALADIN', label = L["Blessing"], icon = 19740, choices = true,
 		spells = { 19740, 19834, 19835, 19836, 19837, 19838, 25291, 19742, 19850, 19852, 19853, 19854, 25290, 20217, 25782, 25916, 25894, 25918, 25898 },
 	},
 	{
-		key = 'paladinAura', class = 'PALADIN', label = L["Aura"], icon = 465,
+		key = 'paladinAura', class = 'PALADIN', label = L["Aura"], icon = 465, choices = true,
 		spells = { 465, 643, 1032, 10290, 10291, 10292, 10293, 7294, 10298, 10299, 10300, 10301, 19746, 19876, 19895, 19896, 19888, 19897, 19898, 19891, 19899, 19900 },
 	},
 	{
@@ -127,7 +174,7 @@ Private.Reminders = {
 
 	-- Shaman
 	{
-		key = 'shamanShield', class = 'SHAMAN', label = L["Shield"], icon = 324,
+		key = 'shamanShield', class = 'SHAMAN', label = L["Shield"], icon = 324, choices = true,
 		spells = { 324, 325, 905, 945, 8134, 10431, 10432, 408510 },
 	},
 
@@ -144,7 +191,7 @@ Private.Reminders = {
 	},
 	-- A Demonic Sacrifice buff counts as having the pet
 	{
-		key = 'warlockPet', class = 'WARLOCK', label = L["Pet"], icon = 688, pet = true,
+		key = 'warlockPet', class = 'WARLOCK', label = L["Pet"], icon = 688, pet = true, choices = true,
 		known = { 688, 697, 712, 691 },
 		spells = { 18789, 18790, 18791, 18792 },
 	},
@@ -155,6 +202,12 @@ Private.Reminders = {
 		known = { 6201, 6202, 5699, 11729, 11730 },
 		items = { 5512, 19004, 19005, 5511, 19006, 19007, 5509, 19008, 19009, 5510, 19010, 19011, 9421, 19012, 19013 },
 	},
+	-- Waits for a Soul Shard or a stone, a click makes the stone first and then uses it, highest rank first
+	{
+		key = 'soulstone', class = 'WARLOCK', label = L["Soulstone"], icon = 20707, load = 'INSTANCE_GROUP', target = true,
+		known = { 693, 20752, 20755, 20756, 20757 }, reagents = { 6265, 16896, 16895, 16893, 16892, 5232 },
+		spells = { 20707, 20762, 20763, 20764, 20765 }, use = { 16896, 16895, 16893, 16892, 5232 },
+	},
 
 	-- Warrior
 	{
@@ -164,7 +217,7 @@ Private.Reminders = {
 
 	-- Consumables, every Well Fed aura plus the stat foods that use other names
 	{
-		key = 'food', label = L["Food"], icon = 19705, load = 'RAID', use = foods,
+		key = 'food', label = L["Food"], icon = 19705, load = 'RAID', choices = true, use = foods,
 		spells = {
 			19705, 19706, 19708, 19709, 19710, 19711, 24799, 24870, 25694, 25941,
 			1225778, 1225779, 1225780, 1225782, 1248406, 1248420, 1248421, 1248422, 1248688, 1249519,
@@ -173,23 +226,23 @@ Private.Reminders = {
 		},
 	},
 	{
-		key = 'flask', label = L["Flask"], icon = 17626, load = 'RAID',
+		key = 'flask', label = L["Flask"], icon = 17626, load = 'RAID', choices = true,
 		spells = { 17626, 17627, 17628, 17629, 1293740, 1293741, 1293742, 1293743 },
 		use = { 13510, 13511, 13512, 13513, 274273, 274274, 274275, 274276 },
 	},
 	-- Rogue weapon reminders wait for a poison in the bags, shaman ones for a known imbue
-	-- A click applies the poison family last seen on the slot or casts the last cast imbue, other classes get no click
+	-- A click casts the last cast imbue or applies the item family last seen on the slot
 	{
-		key = 'mainHand', label = L["Main Hand"], enchant = 'MainHand', load = 'RAID',
+		key = 'mainHand', label = L["Main Hand"], enchant = 'MainHand', load = 'RAID', choices = true, use = enchantItems,
 		classLoad = { ROGUE = 'ALWAYS', SHAMAN = 'ALWAYS' }, classDisabled = { HUNTER = true }, classReagents = { ROGUE = poisons }, classKnown = { SHAMAN = imbues },
 	},
 	{
-		key = 'offHand', label = L["Off Hand"], enchant = 'OffHand', load = 'RAID',
+		key = 'offHand', label = L["Off Hand"], enchant = 'OffHand', load = 'RAID', choices = true, use = enchantItems,
 		classLoad = { ROGUE = 'ALWAYS', SHAMAN = 'ALWAYS' }, classDisabled = { HUNTER = true }, classReagents = { ROGUE = poisons }, classKnown = { SHAMAN = imbues },
 	},
 	-- The Elemental Attractor casts the buff and is not used up, the reminder waits for one in the bags
 	{
-		key = 'magicalAwareness', name = 1297774, icon = 1297774, reagents = { 281371 }, use = { 281371 },
+		key = 'magicalAwareness', name = 1297774, icon = 1297774, choices = true, reagents = { 281371 }, use = { 281371 },
 		spells = { 1297774 },
 	},
 
@@ -205,6 +258,9 @@ Private.Reminders = {
 	},
 }
 
+-- Casting a tracking spell replaces the active one
+Private.SingleTracking = true
+
 Private.ManaClasses = {
 	DRUID = true,
 	HUNTER = true,
@@ -213,12 +269,4 @@ Private.ManaClasses = {
 	PRIEST = true,
 	SHAMAN = true,
 	WARLOCK = true,
-}
-
-Private.LoadOptions = {
-	{ value = 'ALWAYS', text = L["Always"] },
-	{ value = 'GROUP', text = L["In Group"] },
-	{ value = 'INSTANCE', text = L["In Dungeon or Raid"] },
-	{ value = 'RAID', text = L["In Raid Instance"] },
-	{ value = 'COMBAT', text = L["In Combat"] },
 }

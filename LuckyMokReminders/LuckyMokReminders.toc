@@ -1,24 +1,37 @@
-## Interface: 16001
+## Interface: 16001, 120107
 ## Version: @project-version@
-## Author: Luckyone, Permok
+## Author: Luckyone
 ## X-Curse-Project-ID: 1815388
 ## X-Wago-ID: L6JP9xGv
 
-## AllowLoadGameType: camelot
-## ExcludeLoadGameType: standard, classic
+## AllowLoadGameType: standard, camelot
+## ExcludeLoadGameType: classic
 
 ## OptionalDeps: ElvUI
 ## SavedVariables: LuckyMokRemindersDB
 
 ## Title: |cff4beb2cLuckyMokReminders|r
-## Notes: Reminder icons for missing class buffs, buff food, flasks and weapon enchants
+## Notes: Clickable reminder icons for missing class buffs, pets, food, flasks and weapon enchants
 ## IconTexture: Interface\Icons\Spell_Misc_Food
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
 
 Init.lua
 
 Locales\enUS.lua
 Locales\deDE.lua
 
-Data.lua
+Data\Forever.lua [AllowLoadGameType camelot][ExcludeLoadGameType standard, classic]
+Data\Retail.lua [AllowLoadGameType standard]
+
+Conditions.lua
+Display.lua
+Clicks.lua
+Choices.lua
 Core.lua
+
+Widgets.lua
 Config.lua

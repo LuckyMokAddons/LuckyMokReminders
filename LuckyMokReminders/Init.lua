@@ -19,7 +19,12 @@ Private.Name = '|cff4beb2cLuckyMokReminders|r'
 local _, class = UnitClass('player')
 Private.Class = class
 
--- Account wide display settings, reminders are stored per class in classes
+-- Display order, data reminders with their group counters, and the custom pool (general ones first, then the class)
+Private.Objects = {}
+Private.BaseObjects = {}
+Private.CustomObjects = {}
+
+-- Account wide display settings, reminders are stored in classes, one table per class and a GENERAL one
 Private.Defaults = {
 	enabled = true,
 	point = 'CENTER',
@@ -28,6 +33,7 @@ Private.Defaults = {
 	y = 200,
 	growth = 'RIGHT',
 	iconSize = 36,
+	choiceSize = 22,
 	spacing = 6,
 	hideCombat = false,
 	hideResting = false,
@@ -38,6 +44,8 @@ Private.Defaults = {
 	textOutline = 'OUTLINE',
 	textWidth = 70,
 	textColor = { r = 1, g = 0.82, b = 0 },
+	countOutline = 'OUTLINE',
+	minimap = { hide = false },
 }
 
 function Private:Print(msg)
@@ -58,48 +66,55 @@ local function FillDefaults(db, defaults)
 	end
 end
 
-function Private:InitializeDB()
-	if type(LuckyMokRemindersDB) ~= 'table' then
-		LuckyMokRemindersDB = {}
+-- The load names used in the Data files, older settings saved the same names
+local loadPresets = {
+	ALWAYS = { world = true, dungeon = true, raid = true, pvp = true, group = false, combat = false },
+	GROUP = { world = true, dungeon = true, raid = true, pvp = true, group = true, combat = false },
+	COMBAT = { world = true, dungeon = true, raid = true, pvp = true, group = false, combat = true },
+	INSTANCE = { world = false, dungeon = true, raid = true, pvp = false, group = false, combat = false },
+	INSTANCE_GROUP = { world = false, dungeon = true, raid = true, pvp = false, group = true, combat = false },
+	RAID = { world = false, dungeon = false, raid = true, pvp = false, group = false, combat = false },
+}
+
+-- A saved load name is converted once and dropped
+local function FillShow(settings, load)
+	FillDefaults(settings, { show = loadPresets[settings.load] or loadPresets[load] })
+	settings.load = nil
+end
+
+-- A section is GENERAL or a class, weapon reminders have class defaults and belong to every class
+function Private:IsInSection(def, section)
+	if section == 'GENERAL' then
+		return not def.class and not def.enchant
 	end
 
-	local db = LuckyMokRemindersDB
-	FillDefaults(db, Private.Defaults)
+	return def.class == section or def.enchant ~= nil
+end
 
-	if type(db.classes) ~= 'table' then
-		db.classes = {}
+-- Settings of one section with every default filled in, the config opens sections of other classes too
+function Private:LoadSection(section)
+	local classes = Private.db.classes
+	if type(classes[section]) ~= 'table' then
+		classes[section] = {}
 	end
 
-	local classDB = db.classes[class]
-	if type(classDB) ~= 'table' then
-		classDB = {}
-		db.classes[class] = classDB
-	end
+	local db = classes[section]
+	FillDefaults(db, { reminders = {}, custom = {} })
 
-	if type(classDB.reminders) ~= 'table' then
-		classDB.reminders = {}
-	end
-
-	if type(classDB.custom) ~= 'table' then
-		classDB.custom = {}
-	end
-
-	-- Per reminder defaults, class specific load and enable states come from Data.lua
+	-- Per reminder defaults, class specific load and enable states come from the Data files
 	for _, def in next, Private.Reminders do
-		if not def.class or def.class == class then
-			local settings = classDB.reminders[def.key]
+		if Private:IsInSection(def, section) then
+			local settings = db.reminders[def.key]
 			if type(settings) ~= 'table' then
 				settings = {}
-				classDB.reminders[def.key] = settings
+				db.reminders[def.key] = settings
 			end
 
 			if settings.enabled == nil then
-				settings.enabled = not (def.disabled or (def.classDisabled and def.classDisabled[class]))
+				settings.enabled = not (def.disabled or (def.classDisabled and def.classDisabled[section]))
 			end
 
-			if settings.load == nil then
-				settings.load = (def.classLoad and def.classLoad[class]) or def.load or 'ALWAYS'
-			end
+			FillShow(settings, (def.classLoad and def.classLoad[section]) or def.load or 'ALWAYS')
 
 			if type(settings.text) ~= 'string' then
 				settings.text = ''
@@ -112,15 +127,74 @@ function Private:InitializeDB()
 			if def.group and settings.group == nil then
 				settings.group = not def.groupDisabled
 			end
+
+			if def.target and settings.anyone == nil then
+				settings.anyone = false
+			end
+
+			if def.choices and settings.choices == nil then
+				settings.choices = true
+			end
 		end
 	end
 
-	for _, custom in next, classDB.custom do
+	for _, custom in next, db.custom do
 		if custom.enabled == nil then custom.enabled = true end
-		if custom.load == nil then custom.load = 'ALWAYS' end
 		if type(custom.text) ~= 'string' then custom.text = '' end
+		FillShow(custom, 'ALWAYS')
 	end
 
+	return db
+end
+
+-- General reminders were saved per class before, the first class to log in hands its settings over
+local function CreateGeneral(classes)
+	local source = classes[class] or classes[next(classes)]
+	local saved = type(source) == 'table' and type(source.reminders) == 'table' and source.reminders or {}
+	local reminders = {}
+
+	for _, def in next, Private.Reminders do
+		local settings = saved[def.key]
+		if type(settings) == 'table' and Private:IsInSection(def, 'GENERAL') then
+			reminders[def.key] = settings
+		end
+	end
+
+	classes.GENERAL = { reminders = reminders }
+end
+
+-- The copies of the other classes are unused since then
+local function RemoveOldGeneral(classes)
+	for section, saved in next, classes do
+		if section ~= 'GENERAL' and type(saved) == 'table' and type(saved.reminders) == 'table' then
+			for _, def in next, Private.Reminders do
+				if Private:IsInSection(def, 'GENERAL') then
+					saved.reminders[def.key] = nil
+				end
+			end
+		end
+	end
+end
+
+function Private:InitializeDB()
+	if type(LuckyMokRemindersDB) ~= 'table' then
+		LuckyMokRemindersDB = {}
+	end
+
+	local db = LuckyMokRemindersDB
+	FillDefaults(db, Private.Defaults)
+
+	if type(db.classes) ~= 'table' then
+		db.classes = {}
+	end
+
+	if not db.classes.GENERAL then
+		CreateGeneral(db.classes)
+	end
+
+	RemoveOldGeneral(db.classes)
+
 	Private.db = db
-	Private.classDB = classDB
+	Private.generalDB = Private:LoadSection('GENERAL')
+	Private.classDB = Private:LoadSection(class)
 end
